@@ -138,6 +138,66 @@ test("database query failures return a generic service error without leaking det
   });
 });
 
+
+test("portfolio data endpoint returns bounded live businesses, projects, tasks and pending approvals", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (/FROM businesses/i.test(sql)) return { rows: [{ id: "b1", name: "Alpha", slug: "alpha", status: "active" }] };
+      if (/FROM projects/i.test(sql)) return { rows: [{ id: "p1", business_id: "b1", name: "Launch", status: "active" }] };
+      if (/FROM tasks/i.test(sql)) return { rows: [{ id: "t1", title: "Review", agent_id: "quality", action_class: "internal", status: "ready" }] };
+      if (/FROM approval_requests/i.test(sql)) return { rows: [{ id: "a1", task_id: "t2", status: "pending", request_reason: "External action" }] };
+      throw new Error("Unexpected query");
+    }
+  };
+
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/data`, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.databaseConfigured, true);
+    assert.equal(data.businesses[0].name, "Alpha");
+    assert.equal(data.projects[0].name, "Launch");
+    assert.equal(data.tasks[0].title, "Review");
+    assert.equal(data.pendingApprovals[0].id, "a1");
+    assert.equal(calls.length, 4);
+    assert.ok(calls.every((call) => call.params?.[0] === 50));
+  });
+});
+
+test("portfolio data endpoint returns empty unconfigured collections without inventing records", async () => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/data`, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      databaseConfigured: false,
+      businesses: [],
+      projects: [],
+      tasks: [],
+      pendingApprovals: []
+    });
+  });
+});
+
+test("portfolio data endpoint requires authentication", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/data`);
+    assert.equal(response.status, 401);
+  });
+});
+
+test("portfolio data query failures are generic and do not leak database details", async () => {
+  const pool = { async query() { throw new Error("secret-host password=hidden"); } };
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/data`, { headers: { cookie } });
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.error, "Portfolio data is temporarily unavailable.");
+    assert.equal(JSON.stringify(body).includes("hidden"), false);
+  });
+});
+
 test("dashboard APIs reject unauthenticated requests and logout revokes the session", async () => {
   await withServer({ pool: null }, async (baseUrl, cookie) => {
     const unauthenticated = await fetch(`${baseUrl}/api/overview`);
