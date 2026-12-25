@@ -1,6 +1,6 @@
 {
   "name": "venture-os",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Approval-aware orchestration kernel for the Venture OS portfolio platform",
@@ -10,6 +10,10 @@
   "scripts": {
     "test": "node --test",
     "check": "node scripts/check.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "migrate": "node scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
   }
 }
