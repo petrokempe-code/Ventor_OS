@@ -27,4 +27,4 @@ The migration runner uses a PostgreSQL transaction and advisory lock. It creates
 
 ## Current limitations
 
-This phase provides schema and persistence services but does not connect to a live Neon database in the repository workflow. No production migration has been run. Authentication, row-level security, tenant isolation, and a credential rotation procedure must be completed before multi-user production use.
+Phase 2 provides the schema and persistence services. Phase 4 adds the authenticated dashboard and requires dashboard credentials at startup. The repository workflow does not connect to a live Neon database. No production migration has been run. Live Neon connection, least-privilege role validation, and migration review remain explicit operational steps.
