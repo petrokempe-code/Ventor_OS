@@ -92,3 +92,22 @@ test("protected task and separate approval request are persisted in the same tra
   assert.ok(pool.calls.filter((call) => call.sql.includes("INSERT INTO audit_events")).length >= 2);
   assert.equal(pool.calls.at(-2).sql, "COMMIT");
 });
+
+for (const actionClass of ["external", "financial", "production", "destructive"]) {
+  test(`${actionClass} task receives its own pending approval record`, async () => {
+    const pool = fakePool();
+    const repository = createTaskRepository({ pool });
+    const task = await repository.createTask({
+      id: "00000000-0000-4000-8000-000000000003",
+      title: `Controlled ${actionClass} task`,
+      agentId: "quality",
+      actionClass,
+      createdBy: "owner"
+    });
+    assert.equal(task.status, "pending_approval");
+    assert.equal(task.approval.status, "pending");
+    assert.ok(task.approval.request_reason.includes(actionClass));
+    assert.ok(pool.calls.some((call) => call.sql.includes("INSERT INTO approval_requests")));
+    assert.equal(pool.calls.at(-2).sql, "COMMIT");
+  });
+}
