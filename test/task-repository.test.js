@@ -7,6 +7,9 @@ function fakePool({ failOnAudit = false } = {}) {
   const client = {
     async query(sql, values = []) {
       calls.push({ sql, values });
+      if (sql.includes("INSERT INTO approval_requests")) {
+        return { rows: [{ id: "approval-id", task_id: values[0], requested_by: values[1], request_reason: values[2], status: "pending" }] };
+      }
       if (sql.includes("INSERT INTO tasks")) {
         return { rows: [{ id: values[0], status: values[5], title: values[2] }] };
       }
@@ -70,4 +73,22 @@ test("task creation requires an actor identity", async () => {
     /createdBy is required/
   );
   assert.equal(pool.calls.length, 0);
+});
+
+test("protected task and separate approval request are persisted in the same transaction", async () => {
+  const pool = fakePool();
+  const repository = createTaskRepository({ pool });
+  const task = await repository.createTask({
+    id: "00000000-0000-4000-8000-000000000002",
+    title: "Send external campaign",
+    agentId: "marketing",
+    actionClass: "external",
+    createdBy: "owner"
+  });
+
+  assert.equal(task.status, "pending_approval");
+  assert.equal(task.approval.id, "approval-id");
+  assert.ok(pool.calls.some((call) => call.sql.includes("INSERT INTO approval_requests")));
+  assert.ok(pool.calls.filter((call) => call.sql.includes("INSERT INTO audit_events")).length >= 2);
+  assert.equal(pool.calls.at(-2).sql, "COMMIT");
 });
