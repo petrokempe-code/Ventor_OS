@@ -307,3 +307,15 @@ test("authenticated management writes reject cross-origin and non-JSON requests"
     assert.equal(wrongType.status, 415);
   });
 });
+
+
+test("dashboard navigation and footer identify the current Phase 6 management release", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(baseUrl);
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(html, /PHASE 6 · DATENINTEGRATION/);
+    assert.match(html, /Phase 6/);
+    assert.doesNotMatch(html, /PHASE 5 · DATENINTEGRATION|Phase 5/);
+  });
+});
