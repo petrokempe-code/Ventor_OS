@@ -143,7 +143,7 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
       return;
     }
 
-    if (pathname === "/api/health" || pathname === "/api/overview") {
+    if (pathname === "/api/health" || pathname === "/api/overview" || pathname === "/api/data") {
       if (!sessions?.isAuthenticated(cookieHeader)) {
         sendJson(response, 401, { error: "Authentication required." });
         return;
@@ -173,6 +173,51 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
             databaseReachable: false,
             error: "Database connection is unavailable."
           });
+        }
+        return;
+      }
+
+      if (pathname === "/api/data") {
+        if (!pool) {
+          sendJson(response, 200, {
+            databaseConfigured: false,
+            businesses: [],
+            projects: [],
+            tasks: [],
+            pendingApprovals: []
+          });
+          return;
+        }
+
+        try {
+          const limit = 50;
+          const [businesses, projects, tasks, pendingApprovals] = await Promise.all([
+            pool.query(
+              "SELECT id, name, slug, description, status, created_at, updated_at FROM businesses ORDER BY created_at DESC LIMIT $1",
+              [limit]
+            ),
+            pool.query(
+              "SELECT p.id, p.business_id, b.name AS business_name, p.name, p.description, p.status, p.created_at, p.updated_at FROM projects p JOIN businesses b ON b.id = p.business_id ORDER BY p.created_at DESC LIMIT $1",
+              [limit]
+            ),
+            pool.query(
+              "SELECT id, project_id, title, agent_id, action_class, status, created_by, created_at, updated_at FROM tasks ORDER BY created_at DESC LIMIT $1",
+              [limit]
+            ),
+            pool.query(
+              "SELECT ar.id, ar.task_id, t.title AS task_title, ar.requested_by, ar.request_reason, ar.status, ar.requested_at FROM approval_requests ar JOIN tasks t ON t.id = ar.task_id WHERE ar.status = 'pending' ORDER BY ar.requested_at DESC LIMIT $1",
+              [limit]
+            )
+          ]);
+          sendJson(response, 200, {
+            databaseConfigured: true,
+            businesses: businesses.rows,
+            projects: projects.rows,
+            tasks: tasks.rows,
+            pendingApprovals: pendingApprovals.rows
+          });
+        } catch {
+          sendJson(response, 503, { error: "Portfolio data is temporarily unavailable." });
         }
         return;
       }
