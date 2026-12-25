@@ -1,5 +1,10 @@
 const $ = (id) => document.getElementById(id);
 
+function showLogin(visible) {
+  $("login-screen").hidden = !visible;
+  $("dashboard-shell").hidden = visible;
+}
+
 function renderAgents(agents) {
   const root = $("agent-list");
   root.replaceChildren();
@@ -38,6 +43,10 @@ async function refreshDashboard() {
       fetch("/api/health", { headers: { accept: "application/json" } }),
       fetch("/api/overview", { headers: { accept: "application/json" } })
     ]);
+    if (healthResponse.status === 401 || overviewResponse.status === 401) {
+      showLogin(true);
+      return;
+    }
     if (!healthResponse.ok || !overviewResponse.ok) {
       throw new Error("Dashboard API unavailable");
     }
@@ -69,5 +78,60 @@ async function refreshDashboard() {
   }
 }
 
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = $("login-submit");
+  const error = $("login-error");
+  submit.disabled = true;
+  submit.textContent = "Anmeldung läuft …";
+  error.textContent = "";
+  try {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        username: $("login-username").value,
+        password: $("login-password").value
+      })
+    });
+    if (!response.ok) {
+      error.textContent = response.status === 401
+        ? "Benutzername oder Passwort ist nicht korrekt."
+        : "Anmeldung derzeit nicht möglich. Bitte Konfiguration prüfen.";
+      return;
+    }
+    $("login-password").value = "";
+    showLogin(false);
+    await refreshDashboard();
+  } catch {
+    error.textContent = "Server nicht erreichbar. Bitte später erneut versuchen.";
+  } finally {
+    submit.disabled = false;
+    submit.textContent = "Anmelden";
+  }
+});
+
+$("logout-button").addEventListener("click", async () => {
+  try {
+    await fetch("/api/logout", { method: "POST" });
+  } finally {
+    showLogin(true);
+    $("login-password").value = "";
+  }
+});
+
 $("refresh-button").addEventListener("click", refreshDashboard);
-refreshDashboard();
+
+async function initializeDashboard() {
+  try {
+    const response = await fetch("/api/session", { headers: { accept: "application/json" } });
+    const session = await response.json();
+    showLogin(!session.authenticated);
+    if (session.authenticated) await refreshDashboard();
+  } catch {
+    showLogin(true);
+    $("login-error").textContent = "Dashboard-Server ist nicht erreichbar.";
+  }
+}
+
+initializeDashboard();
