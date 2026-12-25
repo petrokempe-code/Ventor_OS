@@ -1,0 +1,15 @@
+{
+  "name": "venture-os",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Approval-aware orchestration kernel for the Venture OS portfolio platform",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}
