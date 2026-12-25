@@ -35,6 +35,7 @@ All write endpoints require an authenticated owner session, same-origin validati
 
 - Derive the actor from the authenticated owner identity, never from a client-supplied `createdBy`, `requestedBy`, or `decidedBy` field.
 - Pass that server-derived identity to the existing repositories and approval service.
+- Protected task creation, its approval request, and their audit events are committed in one database transaction.
 - Preserve transactional audit writes. A successful mutation and its audit event must commit together.
 - Do not expose raw SQL errors, database hostnames, credentials, or stack traces to the browser.
 
@@ -43,6 +44,7 @@ All write endpoints require an authenticated owner session, same-origin validati
 - Creating a task is planning, not execution.
 - Internal tasks may be marked `ready`; every external, financial, production, or destructive task remains `pending_approval`.
 - Approval changes only the approval record and task state. It must not trigger the underlying external action.
+- Each protected action class (external, financial, production, destructive) receives a distinct pending approval record; internal tasks do not.
 - No payments, messages, purchases, deployments, destructive operations, or automatic task execution are introduced in this phase.
 - No schema migration is required for the initial workflow implementation.
 
@@ -65,6 +67,13 @@ All write endpoints require an authenticated owner session, same-origin validati
 4. Add minimal forms and status feedback to the dashboard using text-only DOM rendering.
 5. Add integration-level tests around transaction and audit behavior.
 6. Verify CI. Keep the branch and pull request separate until reviewed.
+
+## Implementation evidence
+
+- Owner dashboard includes create-business, create-project, and plan-task forms.
+- Pending approval cards expose explicit approve/reject decisions.
+- Approval decision responses include `executionStarted: false`; no action runner is wired to approval.
+- GitHub Actions run #51756179681: 52 tests passed, 0 failed; syntax check for 23 JavaScript files and build succeeded.
 
 ## Explicitly out of scope
 
