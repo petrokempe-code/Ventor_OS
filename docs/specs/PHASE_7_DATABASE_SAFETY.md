@@ -15,8 +15,18 @@ Prepare VENTURE OS for a real PostgreSQL/Neon connection without exposing creden
 - A schema change requires the explicit command `npm run migrate -- --apply`.
 - Unknown or contradictory migration flags are rejected.
 - Unit tests cover runtime configuration and migration-mode selection.
+- Added `npm run db:verify` for a read-only database identity query; it reports database, role, schema, and server version without printing connection credentials.
+- Database verification failures return a generic diagnostic and non-zero exit status.
 
 ## Operator commands
+
+Read-only connectivity check after setting a rotated least-privilege `DATABASE_URL` in an untracked local `.env` file:
+
+```bash
+npm run db:verify
+```
+
+This command does not create schema objects or modify data. CI uses fake-pool tests and does not require production credentials.
 
 Local non-mutating check:
 
