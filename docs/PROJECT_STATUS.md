@@ -76,3 +76,17 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 3. Review the migration and backup/restore path before explicitly applying it.
 4. Add tenant-aware business, project, task, and approval workflows.
 5. Complete browser-level and deployment security verification.
+
+
+## Phase 6 — Management workflows specified
+
+- [x] Created `docs/specs/PHASE_6_MANAGEMENT_WORKFLOWS.md` on branch `feature/venture-os-phase-6-management-workflows`.
+- [x] Defined authenticated create-business, create-project, create-task, and approval-decision API contracts.
+- [x] Defined server-derived actor identity and transactional audit requirements.
+- [x] Explicitly prohibited automatic execution of approved tasks and all autonomous external actions.
+- [ ] Implement route-level red tests and observe the expected failures.
+- [ ] Implement API handlers and minimal dashboard forms.
+- [ ] Verify tests, syntax check, build, and GitHub Actions.
+- [ ] Complete live Neon connectivity and migration verification separately before using persistent workflows.
+
+The Phase 6 branch currently contains the specification only; management endpoints and forms are not yet implemented.
