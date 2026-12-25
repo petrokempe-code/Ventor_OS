@@ -62,7 +62,7 @@ async function refreshDashboard() {
   button.disabled = true;
   button.textContent = "Wird geladen …";
   try {
-    const [healthResponse, overviewResponse] = await Promise.all([
+    const [healthResponse, overviewResponse, dataResponse] = await Promise.all([
       fetch("/api/health", { headers: { accept: "application/json" } }),
       fetch("/api/overview", { headers: { accept: "application/json" } }),
       fetch("/api/data", { headers: { accept: "application/json" } })
