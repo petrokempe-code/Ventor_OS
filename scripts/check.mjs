@@ -17,7 +17,7 @@ async function collect(directory) {
   for (const entry of entries) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) await collect(path);
-    else if (entry.isFile() && path.endsWith(".js") || entry.isFile() && path.endsWith(".mjs")) {
+    else if ((entry.isFile() && path.endsWith(".js")) || (entry.isFile() && path.endsWith(".mjs"))) {
       files.push(path);
     }
   }
