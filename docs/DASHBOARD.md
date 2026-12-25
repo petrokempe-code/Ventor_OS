@@ -1,4 +1,4 @@
-# Phase 4 — Authenticated Dashboard
+# VENTURE OS — Authenticated Portfolio Dashboard
 
 ## Scope
 
@@ -9,7 +9,11 @@ The dashboard now requires an owner login before returning portfolio or system A
 - `POST /api/login`: validates the configured owner credentials and issues a session cookie.
 - `GET /api/session`: reports whether the current browser session is authenticated.
 - `POST /api/logout`: revokes the current session and clears its cookie.
-- `GET /api/health` and `GET /api/overview`: require a valid session.
+- `GET /api/health`, `GET /api/overview`, and `GET /api/data`: require a valid session.
+- `GET /api/health` performs a real `SELECT 1` connectivity probe and distinguishes configured from reachable.
+- `GET /api/overview` returns portfolio counts and the seven registered agents.
+- `GET /api/data` returns up to 50 businesses, projects, tasks, and pending approvals per collection. It is read-only and returns empty collections when no database is configured.
+- The dashboard displays those records using DOM `textContent`; database values are not interpolated into HTML.
 - Login accepts JSON only and limits the request body to 4 KiB.
 - Login and logout reject a supplied cross-origin Origin header.
 
