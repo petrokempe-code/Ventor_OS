@@ -1,19 +1,16 @@
 {
   "name": "venture-os",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Approval-aware orchestration kernel for the Venture OS portfolio platform",
-  "engines": {
-    "node": ">=22"
-  },
+  "description": "Approval-aware orchestration kernel and portfolio dashboard",
+  "engines": {"node": ">=22"},
   "scripts": {
     "test": "node --test",
     "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
+    "start": "node src/server.js",
     "migrate": "node scripts/migrate.mjs"
   },
-  "dependencies": {
-    "pg": "^8.13.1"
-  }
+  "dependencies": {"pg": "^8.13.1"}
 }
