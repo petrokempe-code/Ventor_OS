@@ -77,7 +77,7 @@ test("dashboard serves its HTML and rejects unsupported methods and paths", asyn
 
     const stylesheet = await fetch(`${baseUrl}/styles.css`);
     assert.equal(stylesheet.status, 200);
-    assert.match(stylesheet.headers.get("content-type"), /text\\/css/);
+    assert.ok(stylesheet.headers.get("content-type").includes("text/css"));
     assert.match(await stylesheet.text(), /--accent/);
 
     const script = await fetch(`${baseUrl}/dashboard.js`);
