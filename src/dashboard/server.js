@@ -150,7 +150,30 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
       }
 
       if (pathname === "/api/health") {
-        sendJson(response, 200, { ok: true, databaseConfigured: Boolean(pool) });
+        if (!pool) {
+          sendJson(response, 200, {
+            ok: true,
+            databaseConfigured: false,
+            databaseReachable: false
+          });
+          return;
+        }
+
+        try {
+          await pool.query("SELECT 1");
+          sendJson(response, 200, {
+            ok: true,
+            databaseConfigured: true,
+            databaseReachable: true
+          });
+        } catch {
+          sendJson(response, 503, {
+            ok: false,
+            databaseConfigured: true,
+            databaseReachable: false,
+            error: "Database connection is unavailable."
+          });
+        }
         return;
       }
 
