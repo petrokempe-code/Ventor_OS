@@ -256,3 +256,16 @@ test("dashboard serves its HTML and rejects unsupported methods and paths", asyn
     assert.equal(missing.status, 404);
   });
 });
+
+
+test("management write endpoints require an authenticated owner session", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/businesses`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Alpha", slug: "alpha" })
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "Authentication required." });
+  });
+});
