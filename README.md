@@ -21,6 +21,7 @@ The system plans and records work; it does not automatically execute external ac
 - `docs/DATABASE.md` — Neon/PostgreSQL environment and migration setup.
 - `docs/DASHBOARD.md` — dashboard routes, authentication, and local setup.
 - `docs/VERIFICATION_PHASE_3.md` — Phase 3 CI evidence.
+- `docs/VERIFICATION_PHASE_4.md` — Phase 4 authentication CI evidence.
 - `src/auth/` — dashboard session manager.
 - `src/agents/` — seven specialist role definitions.
 - `src/core/` — approval-aware task planning.
