@@ -6,7 +6,7 @@ Build an approval-aware operating system for coordinating a portfolio of indepen
 
 ## Current milestone
 
-Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-neon-integration`.
+Phase 7 database safety and runtime readiness on branch `feature/venture-os-phase-7-database-safety`.
 
 ## Phase 1 — Implemented
 
@@ -97,3 +97,20 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 - [ ] Complete live Neon connectivity and migration verification separately before using persistent workflows.
 
 **Operational boundary:** No live Neon database has been connected; no migration has been run; no external message, payment, purchase, deployment, destructive operation, or automatic task execution has been performed. The Phase 6 work remains on its feature branch and PR #2; it has not been merged to `main`.
+
+
+## Phase 7 — Database safety and runtime readiness
+
+- [x] Added startup validation for NODE_ENV, HOST, PORT, and configured PostgreSQL URL.
+- [x] Production startup now requires DATABASE_URL; production sessions use Secure cookies.
+- [x] Kept the default bind on 127.0.0.1.
+- [x] Changed the default migration command to a dry run that exits before opening a database connection.
+- [x] Required the explicit `--apply` flag before migration code can connect and write.
+- [x] Added tests for runtime configuration and migration flag safety.
+- [x] Documented secret rotation, least-privilege Neon role, backup review, and operator commands in `docs/specs/PHASE_7_DATABASE_SAFETY.md`.
+- [ ] Verify the new phase 7 code and tests in GitHub Actions.
+- [ ] Configure a rotated least-privilege Neon secret in a secure runtime secret store.
+- [ ] Perform a separately authorized read-only live connectivity check.
+- [ ] Review backup/restore and migration SQL before any separately authorized schema migration.
+
+**Phase 7 operational boundary:** No Neon secret was added to GitHub or source control. No live database connection or migration was attempted. The default migration command is non-mutating; `--apply` is a database write and requires a separate target-specific approval. No production deployment or external business action was performed.
