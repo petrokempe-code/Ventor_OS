@@ -1,0 +1,30 @@
+name: Neon connectivity check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run read-only database connectivity probe
+        env:
+          DATABASE_URL: ${{ secrets.NEON_APP_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Required GitHub Actions secret NEON_APP_DATABASE_URL is not configured."
+            exit 1
+          fi
+          node scripts/check-db-connection.mjs
