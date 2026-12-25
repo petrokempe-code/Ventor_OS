@@ -11,34 +11,42 @@
 - Static assets are served from a fixed allowlist.
 - The syntax checker includes the `public/` directory.
 
-## Automated tests added
+## GitHub Actions verification
 
-Five dashboard test cases cover:
+**Run:** [Venture OS CI #61](https://github.com/petrokempe-code/Ventor_OS/actions/runs/51753443288)  
+**Commit:** `25c8bf016822c69b063992cfaccee3c5c02fba73`  
+**Branch:** `feature/venture-os-phase-3-dashboard`  
+**Conclusion:** SUCCESS
+
+| Check | Result | Evidence |
+|---|---|---|
+| Dependency installation | PASS | npm installed the declared dependencies. |
+| Automated test suite | PASS — 32/32 | Node.js test runner: 32 passed, 0 failed, 0 skipped. |
+| JavaScript syntax check | PASS — 21 files | `npm run check` included browser JavaScript under `public/`. |
+| Build | PASS | `npm run build` copied source modules and dashboard assets to `dist/`. |
+| Workflow job | PASS | GitHub Actions job `verify` completed successfully. |
+
+## Tests covered
+
 1. Health response when no database is configured.
 2. Seven-agent overview and explicit unavailable counts.
 3. PostgreSQL-backed aggregate portfolio counts.
 4. Generic database failure response without error-detail leakage.
 5. HTML/CSS/JavaScript delivery, security headers, unsupported methods, and unknown routes.
 
-The previous Phase 2 record reports 27 tests in its isolated harness. The repository test suite now contains those existing tests plus five dashboard test cases (32 expected test cases). This count is based on test definitions, not an observed passing test run.
-
-## Execution status
+## Not verified / remaining
 
 | Check | Status |
 |---|---|
-| GitHub source readback | PASS — key server, UI, tests, package, and build files were fetched from the branch. |
-| GitHub Actions workflow definition | ACTIVE — workflow metadata reports active. |
-| GitHub Actions run for latest dashboard commit | NOT RETURNED — connector returned an empty run list. |
-| Local `npm test` | NOT RUN — repository clone/network access unavailable in this execution environment. |
-| Local `npm run check` | NOT RUN |
-| Local `npm run build` | NOT RUN |
-| Browser rendering | NOT RUN |
-| Live Neon query | NOT RUN |
+| Browser rendering in a real browser | NOT RUN |
+| Live Neon connection and dashboard database read | NOT RUN |
+| Live database migration | NOT RUN |
+| Authentication / role-based access | NOT IMPLEMENTED |
 | Public deployment | NOT DONE |
 
-## Known limitations
+## Security boundary
 
-- No authentication or role-based access is present. Keep the server on localhost; do not expose it publicly.
-- Dashboard currently shows aggregate counts and the agent registry. Detailed business/project/task views and approval actions remain future work.
-- Neon connectivity requires a rotated, least-privilege `DATABASE_URL` configured outside source control.
-- No migration was executed and no external action is enabled by this dashboard.
+- No database credentials are stored in Git or exposed to the browser.
+- Dashboard defaults to localhost and is unauthenticated. Do not expose it publicly.
+- No write endpoints, approval actions, payments, or external agent execution are enabled.
+- Live Neon configuration must use a rotated, least-privilege secret stored outside source control.
