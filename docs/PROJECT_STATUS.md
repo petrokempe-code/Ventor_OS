@@ -24,7 +24,7 @@ Phase 3 dashboard implementation on branch `feature/venture-os-phase-3-dashboard
 - [x] Explicit migration runner with ledger and advisory lock.
 - [x] Database setup and verification documentation.
 
-## Phase 3 — Dashboard implementation
+## Phase 3 — Dashboard implementation committed
 
 - [x] Local Node.js HTTP server.
 - [x] Read-only health and overview API endpoints.
@@ -32,15 +32,19 @@ Phase 3 dashboard implementation on branch `feature/venture-os-phase-3-dashboard
 - [x] Canonical seven-agent registry shown in the UI.
 - [x] Responsive dashboard with status, portfolio metrics, and refresh control.
 - [x] Localhost default binding and restrictive response security headers.
-- [x] Dashboard assets included in build output.
-- [ ] Live Neon connection and dashboard database read verification.
+- [x] Dashboard HTML, CSS, and JavaScript assets served from a fixed allowlist.
+- [x] Browser JavaScript included in syntax-check scope.
+- [x] Tests added for API, counts, errors, static assets, and security headers.
+- [ ] Execute tests, syntax check, and build in GitHub Actions or a local Node.js 22 environment.
+- [ ] Verify live Neon connection and dashboard database reads.
 - [ ] Authentication and role-based access.
 - [ ] Editable task, project, and approval workflows.
 
 ## Verification state
 
-- Dashboard test cases added for health, empty database state, database counts, static HTML, and HTTP method/path handling.
-- Final CI result and total test count: pending GitHub Actions execution.
+- Five dashboard test cases added. Together with the previous 27-test Phase 2 harness count, 32 test cases are expected; the new total has not been executed.
+- GitHub Actions workflow definition is active, but no run result was returned for the latest dashboard commit.
+- Local tests, syntax check, build, and browser rendering are not verified in this environment.
 - Live Neon connection and migration: not started.
 - Dashboard defaults to localhost and has no authentication; it is not suitable for public exposure.
 
@@ -53,7 +57,7 @@ Phase 3 dashboard implementation on branch `feature/venture-os-phase-3-dashboard
 
 ## Next actions
 
-1. Verify the dashboard with GitHub Actions and a real Node.js 22 environment.
+1. Obtain a real CI run for the dashboard branch and resolve any failures.
 2. Configure Neon credentials securely after rotation and verify the target database.
 3. Add authentication and tenant isolation before multi-user access.
 4. Implement project/task/approval detail screens and controlled write operations.
