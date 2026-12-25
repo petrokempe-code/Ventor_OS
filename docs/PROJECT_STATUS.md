@@ -6,7 +6,7 @@ Build an approval-aware operating system for coordinating a portfolio of indepen
 
 ## Current milestone
 
-Phase 4 authentication implementation on branch `feature/venture-os-phase-4-security` in `petrokempe-code/Ventor_OS`.
+Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-neon-integration`.
 
 ## Phase 1 — Implemented
 
@@ -32,42 +32,44 @@ Phase 4 authentication implementation on branch `feature/venture-os-phase-4-secu
 ## Phase 4 — Authentication implemented and CI-verified
 
 - [x] Required dashboard credentials at application startup.
-- [x] Owner login and logout endpoints.
-- [x] Random 256-bit opaque session tokens; only token digests stored in memory.
-- [x] Expiring sessions with a maximum lifetime of eight hours.
-- [x] HttpOnly and SameSite=Strict cookies; Secure in production mode.
-- [x] Constant-time credential comparison.
-- [x] Authentication required for health and overview APIs.
-- [x] Login JSON body size limit and cross-origin Origin validation.
-- [x] Browser login/logout interface.
-- [x] Local `.env` loading and ignore rules; no credentials committed.
+- [x] Owner login/logout and expiring in-memory sessions.
+- [x] HttpOnly, SameSite=Strict cookies; Secure in production mode.
+- [x] Authenticated health and overview APIs.
+- [x] Login body limit and cross-origin Origin validation.
 - [x] GitHub Actions run #80 passed: 38 tests, syntax check for 23 files, and build.
-- [ ] Browser automation / visual login test.
-- [ ] Live Neon connection and database read verification.
-- [ ] Login rate limiting, MFA, password reset, and persistent/distributed sessions.
-- [ ] Multi-user identity, roles, and tenant isolation.
+- [ ] Rate limiting, MFA, persistent sessions, multi-user RBAC, and tenant isolation.
+
+## Phase 5 — Neon connectivity diagnostics in progress
+
+- [x] Dedicated `SELECT 1` database reachability probe in authenticated `GET /api/health`.
+- [x] Distinguish database configured from database reachable.
+- [x] Generic database outage response; connection details and credentials are not returned.
+- [x] Dashboard labels database as connected only after a successful probe.
+- [x] Tests added for no configuration, successful probe, and failed probe without secret leakage.
+- [ ] Fresh GitHub Actions verification for this branch.
+- [ ] Live Neon connection test using a rotated, least-privilege secret.
+- [ ] Review and explicit execution of the initial migration.
 
 ## Verification state
 
 - Phase 3 evidence: `docs/VERIFICATION_PHASE_3.md`.
 - Phase 4 evidence: `docs/VERIFICATION_PHASE_4.md`.
-- Phase 4 GitHub Actions run #80: SUCCESS; 38 passed, 0 failed, 0 skipped.
-- Syntax check: 23 JavaScript files passed.
-- Build: successful.
+- Phase 5 CI evidence: pending.
 - No live Neon connection, migration, or public deployment has been performed.
 
 ## Security boundary
 
-- Keep the dashboard on localhost.
-- Production requires HTTPS so Secure cookies are transmitted.
-- Current authentication is a single-owner access gate, not multi-user RBAC.
-- Sessions are stored in process memory and are invalidated on restart.
-- Do not expose the dashboard publicly before rate limiting, MFA, deployment controls, and a security review.
+- Keep the dashboard on localhost until the security backlog is addressed.
+- Keep `DATABASE_URL` in an untracked local `.env` or secret manager only.
+- Rotate any database credential previously exposed outside a secret manager.
+- Prefer a dedicated least-privilege application role; never use the Neon owner role for routine application access.
+- Do not apply migrations automatically at startup or in CI.
+- Production requires HTTPS, rate limiting, MFA, deployment controls, and security review.
 
 ## Next actions
 
-1. Configure a rotated, least-privilege Neon secret outside source control and verify read-only database access.
-2. Add login rate limiting, MFA, and persistent session controls before deployment.
-3. Add multi-user identity and tenant isolation before multi-tenant operation.
-4. Implement tenant-aware business, project, task, and approval workflows.
-5. Perform browser-level and deployment security verification.
+1. Verify Phase 5 with GitHub Actions.
+2. Configure a rotated, least-privilege Neon secret outside source control and verify live read-only connectivity.
+3. Review the migration and backup/restore path before explicitly applying it.
+4. Add tenant-aware business, project, task, and approval workflows.
+5. Complete browser-level and deployment security verification.
