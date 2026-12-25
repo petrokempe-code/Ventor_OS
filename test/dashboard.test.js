@@ -1,21 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDashboardServer } from "../src/dashboard/server.js";
+import { createSessionManager } from "../src/auth/session-manager.js";
 
 async function withServer(options, run) {
-  const server = createDashboardServer(options);
+  const sessions = createSessionManager({ username: "owner", password: "a-long-test-password" });
+  const server = createDashboardServer({ ...options, sessions });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
   try {
-    await run(`http://127.0.0.1:${address.port}`);
+    const login = await fetch(`${baseUrl}/api/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "owner", password: "a-long-test-password" })
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    await run(baseUrl, cookie, sessions);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 }
 
 test("dashboard health reports database as not configured without credentials", async () => {
-  await withServer({ pool: null }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/health`);
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/health`, { headers: { cookie } });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true, databaseConfigured: false });
   });
@@ -23,7 +33,7 @@ test("dashboard health reports database as not configured without credentials", 
 
 test("overview exposes the seven registered agents and explicit empty database state", async () => {
   await withServer({ pool: null }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/overview`);
+    const response = await fetch(`${baseUrl}/api/overview`, { headers: { cookie } });
     const data = await response.json();
     assert.equal(response.status, 200);
     assert.equal(data.databaseConfigured, false);
@@ -53,7 +63,7 @@ test("overview reads persisted portfolio counts using a database pool", async ()
   };
 
   await withServer({ pool }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/overview`);
+    const response = await fetch(`${baseUrl}/api/overview`, { headers: { cookie } });
     const data = await response.json();
     assert.equal(response.status, 200);
     assert.equal(data.databaseConfigured, true);
@@ -84,6 +94,40 @@ test("database query failures return a generic service error without leaking det
   });
 });
 
+test("dashboard APIs reject unauthenticated requests and logout revokes the session", async () => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
+    const unauthenticated = await fetch(`${baseUrl}/api/overview`);
+    assert.equal(unauthenticated.status, 401);
+
+    const logout = await fetch(`${baseUrl}/api/logout`, {
+      method: "POST",
+      headers: { cookie }
+    });
+    assert.equal(logout.status, 200);
+
+    const afterLogout = await fetch(`${baseUrl}/api/overview`, { headers: { cookie } });
+    assert.equal(afterLogout.status, 401);
+  });
+});
+
+test("login rejects invalid credentials and cross-origin requests", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const invalid = await fetch(`${baseUrl}/api/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "owner", password: "incorrect-password" })
+    });
+    assert.equal(invalid.status, 401);
+
+    const crossOrigin = await fetch(`${baseUrl}/api/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://attacker.example" },
+      body: JSON.stringify({ username: "owner", password: "a-long-test-password" })
+    });
+    assert.equal(crossOrigin.status, 403);
+  });
+});
+
 test("dashboard serves its HTML and rejects unsupported methods and paths", async () => {
   await withServer({ pool: null }, async (baseUrl) => {
     const page = await fetch(baseUrl);
@@ -101,7 +145,7 @@ test("dashboard serves its HTML and rejects unsupported methods and paths", asyn
     assert.match(script.headers.get("content-type"), /javascript/);
     assert.match(await script.text(), /refreshDashboard/);
 
-    const method = await fetch(`${baseUrl}/api/health`, { method: "POST" });
+    const method = await fetch(`${baseUrl}/api/health`, { method: "POST", headers: { cookie } });
     assert.equal(method.status, 405);
 
     const missing = await fetch(`${baseUrl}/not-found`);
