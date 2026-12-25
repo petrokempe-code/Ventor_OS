@@ -47,10 +47,19 @@ async function refreshDashboard() {
       showLogin(true);
       return;
     }
+    const health = await healthResponse.json();
+    if (!healthResponse.ok && health.databaseConfigured) {
+      $("connection-state").textContent = "API ERREICHBAR";
+      $("connection-state").style.color = "var(--green)";
+      $("database-state").textContent = "Nicht erreichbar";
+      $("database-state").className = "status-muted";
+      $("database-notice").textContent = "DATABASE_URL ist gesetzt, aber PostgreSQL antwortet nicht. Zugangsdaten, Netzwerk und Neon-Status prüfen.";
+      $("agent-list").textContent = "Portfolio-Datenbank derzeit nicht erreichbar.";
+      return;
+    }
     if (!overviewResponse.ok) {
       throw new Error("Dashboard API unavailable");
     }
-    const health = await healthResponse.json();
     const overview = await overviewResponse.json();
     $("connection-state").textContent = "API ERREICHBAR";
     $("connection-state").style.color = "var(--green)";
