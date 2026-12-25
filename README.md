@@ -17,6 +17,7 @@ The system plans and records work; it does not automatically execute external ac
 - `docs/ARCHITECTURE.md` — Phase 1 module boundaries and task flow.
 - `docs/DATABASE.md` — Neon/PostgreSQL environment and migration setup.
 - `docs/DASHBOARD.md` — dashboard routes, security, and local setup.
+- `docs/VERIFICATION_PHASE_3.md` — GitHub Actions verification evidence.
 - `src/agents/` — seven specialist role definitions.
 - `src/core/` — approval-aware task planning.
 - `src/db/` — PostgreSQL pool configuration.
