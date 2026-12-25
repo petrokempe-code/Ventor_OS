@@ -4,7 +4,10 @@ VENTURE OS is an approval-aware operating kernel for building and coordinating a
 
 ## Current milestone
 
-Phase 1 provides the seven-role specialist registry and approval-aware task planner. Phase 2 adds PostgreSQL persistence for businesses, projects, tasks, approval requests, and audit events. Phase 3 adds a read-only local dashboard and overview API.
+- Phase 1: seven specialist roles and approval-aware task planning.
+- Phase 2: PostgreSQL schema, repositories, approvals, and audit trail.
+- Phase 3: read-only portfolio dashboard and overview API.
+- Phase 4: owner authentication, expiring sessions, and protected dashboard APIs.
 
 The system plans and records work; it does not automatically execute external actions, process payments, send customer messages, modify production systems, or run database migrations at startup.
 
@@ -14,42 +17,51 @@ The system plans and records work; it does not automatically execute external ac
 - `docs/specs/PHASE_2_PERSISTENCE.md` — persistence and approval specification.
 - `docs/plans/2026-12-25-venture-os-phase-1.md` — Phase 1 implementation plan.
 - `docs/plans/2026-12-25-venture-os-phase-2.md` — Phase 2 implementation plan.
-- `docs/ARCHITECTURE.md` — Phase 1 module boundaries and task flow.
+- `docs/ARCHITECTURE.md` — module boundaries and task flow.
 - `docs/DATABASE.md` — Neon/PostgreSQL environment and migration setup.
-- `docs/DASHBOARD.md` — dashboard routes, security, and local setup.
-- `docs/VERIFICATION_PHASE_3.md` — GitHub Actions verification evidence.
+- `docs/DASHBOARD.md` — dashboard routes, authentication, and local setup.
+- `docs/VERIFICATION_PHASE_3.md` — Phase 3 CI evidence.
+- `src/auth/` — dashboard session manager.
 - `src/agents/` — seven specialist role definitions.
 - `src/core/` — approval-aware task planning.
 - `src/db/` — PostgreSQL pool configuration.
 - `src/repositories/` — portfolio and task persistence.
 - `src/services/` — approval lifecycle.
-- `src/dashboard/` — read-only dashboard HTTP API.
-- `src/server.js` — local HTTP server entrypoint.
-- `public/` — responsive dashboard interface.
+- `src/dashboard/` — dashboard HTTP API.
+- `src/server.js` — server entrypoint.
+- `public/` — responsive dashboard and login interface.
 - `migrations/` — versioned SQL schema.
 - `test/` — automated tests.
 - `scripts/` — syntax check, build, and explicit migration runner.
 - `.github/workflows/ci.yml` — CI pipeline.
 
-## Requirements and local commands
+## Local setup
 
 Requires Node.js 22 or newer.
 
 ```bash
 npm install
+cp .env.example .env
+```
+
+Edit `.env` and set a unique `DASHBOARD_USERNAME` and a random `DASHBOARD_PASSWORD` with at least 12 characters. Keep this file private; it is ignored by Git. Do not reuse a database password as the dashboard password.
+
+```bash
 npm test
 npm run check
 npm run build
 npm run start
 ```
 
-Open `http://127.0.0.1:3000`. Set `DATABASE_URL` in the server environment to enable live PostgreSQL portfolio counts. Database migrations are separate and require secure configuration:
+Open `http://127.0.0.1:3000` and sign in. The dashboard can run without a database; in that case, portfolio counts remain unavailable.
+
+To connect Neon, set `DATABASE_URL` to a rotated, least-privilege TLS-enabled connection string. Before applying schema changes, verify the target database and backup/restore path:
 
 ```bash
 npm run migrate
 ```
 
-Do not run migrations against production until the target database and backup/restore path have been reviewed and the change is explicitly approved. See [Database Setup](docs/DATABASE.md).
+Do not run migrations against production without an explicit review. See [Database Setup](docs/DATABASE.md).
 
 ## Safety
 
@@ -57,10 +69,12 @@ Do not run migrations against production until the target database and backup/re
 - External, financial, production, and destructive tasks remain pending human approval.
 - Approval decisions and task changes are recorded transactionally.
 - Audit events are protected against UPDATE and DELETE by a database trigger.
-- The dashboard is read-only and binds to localhost by default.
+- Dashboard data APIs require an authenticated session.
+- Session cookies are HttpOnly and SameSite=Strict; Secure is enabled in production.
+- The dashboard binds to localhost by default.
 - Secrets belong in secure runtime configuration, never in source control.
-- No live Neon connection or production migration is claimed.
-- The dashboard is not authenticated and must not be exposed publicly.
+- No live Neon connection, production migration, or public deployment is claimed.
+- The current login is a single-owner access gate, not multi-user RBAC. Do not expose it publicly before further security hardening.
 
 ## Repository staging note
 
