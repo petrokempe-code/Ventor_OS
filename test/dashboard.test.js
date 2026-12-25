@@ -75,6 +75,16 @@ test("dashboard serves its HTML and rejects unsupported methods and paths", asyn
     assert.match(page.headers.get("content-type"), /text\/html/);
     assert.match(await page.text(), /VENTURE OS/);
 
+    const stylesheet = await fetch(`${baseUrl}/styles.css`);
+    assert.equal(stylesheet.status, 200);
+    assert.match(stylesheet.headers.get("content-type"), /text\\/css/);
+    assert.match(await stylesheet.text(), /--accent/);
+
+    const script = await fetch(`${baseUrl}/dashboard.js`);
+    assert.equal(script.status, 200);
+    assert.match(script.headers.get("content-type"), /javascript/);
+    assert.match(await script.text(), /refreshDashboard/);
+
     const method = await fetch(`${baseUrl}/api/health`, { method: "POST" });
     assert.equal(method.status, 405);
 
