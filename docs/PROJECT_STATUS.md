@@ -6,7 +6,7 @@ Build an approval-aware operating system for coordinating a portfolio of indepen
 
 ## Current milestone
 
-Phase 7 secure Neon connection preparation on branch `feature/venture-os-phase-6-management-workflows`.
+Phase 8 migration and privilege readiness review on branch `feature/venture-os-phase-6-management-workflows`.
 
 ## Phase 1 — Implemented
 
@@ -114,3 +114,14 @@ Phase 7 secure Neon connection preparation on branch `feature/venture-os-phase-6
 - [ ] Obtain explicit authorization before applying migration 001.
 
 **Phase 7 operational boundary:** No secret has been created or read by the agent. No live database connection or migration has been run. The new workflow executes only a read-only `SELECT 1` check when manually dispatched.
+
+## Phase 8 — Migration and privilege readiness review
+
+- [x] Statically reviewed `migrations/001_initial_schema.sql`, `scripts/migrate.mjs`, and `src/db/pool.js`.
+- [x] Documented separation of migration-owner and runtime roles, required schema privileges, audit-trigger limitations, migration-ledger drift checks, and pre-migration safeguards in `docs/specs/PHASE_8_MIGRATION_READINESS_REVIEW.md`.
+- [ ] Rotate and configure the GitHub Actions secret `NEON_APP_DATABASE_URL`.
+- [ ] Run the read-only connectivity workflow.
+- [ ] Verify actual Neon PostgreSQL version, schema ownership, grants, backup/restore point, and migration-ledger state.
+- [ ] Obtain explicit authorization for migration 001 against the named target.
+
+**Phase 8 boundary:** Static source review only. No database connection, SQL execution, role creation, grant, migration, or deployment was performed.
