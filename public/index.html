@@ -9,7 +9,21 @@
   <script src="/dashboard.js" defer></script>
 </head>
 <body>
-  <div class="shell">
+  <section class="login-screen" id="login-screen" aria-labelledby="login-title">
+    <form class="login-card" id="login-form">
+      <div class="brand-mark login-mark">V</div>
+      <p class="eyebrow">PORTFOLIO COMMAND</p>
+      <h1 id="login-title">VENTURE OS</h1>
+      <p class="login-description">Melde dich an, um dein Unternehmensportfolio sicher zu verwalten.</p>
+      <label for="login-username">Benutzername</label>
+      <input id="login-username" name="username" autocomplete="username" required maxlength="256">
+      <label for="login-password">Passwort</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="1024">
+      <p class="login-error" id="login-error" role="alert" aria-live="polite"></p>
+      <button class="refresh-button login-submit" type="submit" id="login-submit">Anmelden</button>
+    </form>
+  </section>
+  <div class="shell" id="dashboard-shell" hidden>
     <aside class="sidebar">
       <a class="brand" href="/" aria-label="VENTURE OS Startseite">
         <span class="brand-mark">V</span>
@@ -26,7 +40,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="system-state"><span class="pulse"></span><span>STEUERUNG AKTIV</span></div>
-        <small>PHASE 3 · DASHBOARD</small>
+        <small>PHASE 4 · SICHERES DASHBOARD</small>
       </div>
     </aside>
 
@@ -35,6 +49,7 @@
         <div><p class="eyebrow">PORTFOLIO MANAGEMENT / COMMAND CENTER</p><h1>Unternehmensübersicht</h1></div>
         <div class="top-actions">
           <span class="connection" id="connection-state">VERBINDUNG WIRD GEPRÜFT</span>
+          <button id="logout-button" class="secondary-button" type="button">Abmelden</button>
           <button id="refresh-button" class="refresh-button" type="button">↻ Aktualisieren</button>
         </div>
       </header>
