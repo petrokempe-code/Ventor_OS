@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <title>VENTURE OS — Command Center</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="VENTURE OS Startseite">
+        <span class="brand-mark">V</span>
+        <span><strong>VENTURE OS</strong><small>PORTFOLIO COMMAND</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Hauptnavigation">
+        <a class="nav-item active" href="#overview"><span>◫</span> Übersicht</a>
+        <a class="nav-item" href="#business"><span>▦</span> Unternehmen</a>
+        <a class="nav-item" href="#projects"><span>⌘</span> Projekte</a>
+        <a class="nav-item" href="#tasks"><span>☷</span> Aufgaben</a>
+        <a class="nav-item" href="#agents"><span>◈</span> Agenten</a>
+        <a class="nav-item" href="#approvals"><span>✓</span> Freigaben</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="system-state"><span class="pulse"></span><span>STEUERUNG AKTIV</span></div>
+        <small>PHASE 3 · DASHBOARD</small>
+      </div>
+    </aside>
+
+    <main class="main" id="overview">
+      <header class="topbar">
+        <div><p class="eyebrow">PORTFOLIO MANAGEMENT / COMMAND CENTER</p><h1>Unternehmensübersicht</h1></div>
+        <div class="top-actions">
+          <span class="connection" id="connection-state">VERBINDUNG WIRD GEPRÜFT</span>
+          <button id="refresh-button" class="refresh-button" type="button">↻ Aktualisieren</button>
+        </div>
+      </header>
+
+      <section class="welcome">
+        <div><p class="eyebrow">ZENTRALE STEUERUNG</p><h2>Ein System. Mehrere Unternehmen.</h2><p>Behalte Projekte, Aufgaben und spezialisierte Agenten zentral im Blick.</p></div>
+        <div class="welcome-orbit" aria-hidden="true"><span></span><i></i><b></b></div>
+      </section>
+
+      <section class="section" aria-labelledby="metrics-title">
+        <div class="section-heading"><div><p class="eyebrow">LIVE-KENNZAHLEN</p><h2 id="metrics-title">Portfolio auf einen Blick</h2></div><span class="updated" id="last-updated">Noch nicht aktualisiert</span></div>
+        <div class="metrics">
+          <article class="metric-card"><span class="metric-icon">▦</span><p>Unternehmen</p><strong id="business-count">—</strong><small>Registrierte Einheiten</small></article>
+          <article class="metric-card"><span class="metric-icon">⌘</span><p>Projekte</p><strong id="project-count">—</strong><small>Portfolio-Projekte</small></article>
+          <article class="metric-card"><span class="metric-icon">☷</span><p>Aufgaben</p><strong id="task-count">—</strong><small>Gespeicherte Aufgaben</small></article>
+          <article class="metric-card approval-card"><span class="metric-icon">✓</span><p>Offene Freigaben</p><strong id="approval-count">—</strong><small>Warten auf Entscheidung</small></article>
+        </div>
+      </section>
+
+      <section class="section split" id="agents">
+        <div class="panel agents-panel">
+          <div class="section-heading"><div><p class="eyebrow">SPEZIALISIERTE ROLLEN</p><h2>Agenten-Team</h2></div><span class="count-pill">07 ROLLEN</span></div>
+          <div class="agent-grid" id="agent-list" aria-live="polite">
+            <div class="loading">Agenten werden geladen …</div>
+          </div>
+        </div>
+        <div class="panel status-panel">
+          <p class="eyebrow">SYSTEMSTATUS</p><h2>Infrastruktur</h2>
+          <div class="status-row"><span>Datenbank</span><strong id="database-state">Wird geprüft</strong></div>
+          <div class="status-row"><span>Agenten-Registry</span><strong class="status-good">7 registriert</strong></div>
+          <div class="status-row"><span>Freigabeschutz</span><strong class="status-good">Aktiv</strong></div>
+          <div class="status-row"><span>Automatische Ausführung</span><strong class="status-muted">Deaktiviert</strong></div>
+          <div class="notice" id="database-notice">Ohne Datenbankverbindung werden keine Portfolio-Kennzahlen angezeigt. Es werden keine Beispieldaten erfunden.</div>
+        </div>
+      </section>
+
+      <section class="section lower-grid">
+        <article class="panel" id="business"><p class="eyebrow">PORTFOLIO</p><h2>Unternehmen</h2><p class="empty-state">Unternehmensdaten erscheinen hier, sobald die Neon-Datenbank verbunden ist.</p></article>
+        <article class="panel" id="tasks"><p class="eyebrow">OPERATIVER BEREICH</p><h2>Aufgaben & Freigaben</h2><p class="empty-state">Aufgaben und Freigabeentscheidungen werden in der nächsten Ausbaustufe als verwaltbare Listen ergänzt.</p></article>
+      </section>
+      <footer>VENTURE OS <span>·</span> Approval-aware operating system <span>·</span> Phase 3</footer>
+    </main>
+  </div>
+</body>
+</html>
