@@ -78,15 +78,22 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 5. Complete browser-level and deployment security verification.
 
 
-## Phase 6 — Management workflows specified
+## Phase 6 — Management workflows implemented on feature branch; verification in progress
 
-- [x] Created `docs/specs/PHASE_6_MANAGEMENT_WORKFLOWS.md` on branch `feature/venture-os-phase-6-management-workflows`.
-- [x] Defined authenticated create-business, create-project, create-task, and approval-decision API contracts.
-- [x] Defined server-derived actor identity and transactional audit requirements.
-- [x] Explicitly prohibited automatic execution of approved tasks and all autonomous external actions.
-- [ ] Implement route-level red tests and observe the expected failures.
-- [ ] Implement API handlers and minimal dashboard forms.
-- [ ] Verify tests, syntax check, build, and GitHub Actions.
+- [x] Documented the management API contract in `docs/specs/PHASE_6_MANAGEMENT_WORKFLOWS.md`.
+- [x] Added authenticated owner identity accessor; actor identity is derived server-side.
+- [x] Added protected POST endpoints for businesses, projects, tasks, and approval decisions.
+- [x] Enforced same-origin requests, JSON content type, request body limit, validation, and generic persistence errors.
+- [x] Added owner dashboard forms for business, project, and task creation.
+- [x] Added separate approval/rejection controls for each pending approval record.
+- [x] Five action classes are distinguished: internal, external, financial, production, destructive. The four protected classes remain pending approval; internal tasks may be ready.
+- [x] Protected task creation now creates its approval request and audit events in the same database transaction.
+- [x] Approval decisions update records only; response explicitly reports `executionStarted: false`.
+- [x] Added route authorization and transactional approval tests. The initial expected 401-vs-405 red test was observed.
+- [x] GitHub Actions run #51756013659 passed: 47 tests, syntax check for 23 JavaScript files, build.
+- [x] GitHub Actions run #51756026114 passed after dashboard styling changes.
+- [ ] Verify the latest atomic-approval commits in GitHub Actions.
+- [ ] Add end-to-end browser verification for form submission and approval decisions.
 - [ ] Complete live Neon connectivity and migration verification separately before using persistent workflows.
 
-The Phase 6 branch currently contains the specification only; management endpoints and forms are not yet implemented.
+**Operational boundary:** No live Neon database has been connected; no migration has been run; no external message, payment, purchase, deployment, destructive operation, or automatic task execution has been performed. The Phase 6 work remains on its feature branch and PR #2; it has not been merged to `main`.
