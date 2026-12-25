@@ -12,7 +12,7 @@ test("initial schema contains portfolio, task, approval, and audit tables", () =
 });
 
 test("schema enforces approval gates and immutable audit events", () => {
-  assert.match(schema, /action_class = 'internal'.*pending_approval/s);
+  assert.match(schema, /action_class\\s*=\\s*'internal'[\\s\\S]*?status\\s+NOT\\s+IN\\s*\\(\\s*'pending_approval'/);
   assert.match(schema, /approval_requests_one_pending_per_task_idx/);
   assert.match(schema, /BEFORE UPDATE OR DELETE ON audit_events/);
 });
