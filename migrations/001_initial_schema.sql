@@ -37,7 +37,12 @@ CREATE TABLE IF NOT EXISTS tasks (
   )),
   created_by text NOT NULL CHECK (length(trim(created_by)) > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (
+    (action_class = 'internal' AND status NOT IN ('pending_approval', 'approved', 'rejected'))
+    OR
+    (action_class <> 'internal' AND status <> 'ready')
+  )
 );
 
 CREATE INDEX IF NOT EXISTS tasks_project_id_idx ON tasks(project_id);
