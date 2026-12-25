@@ -2,6 +2,10 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { listAgents } from "../agents/registry.js";
 
+const publicAssets = new Map([
+  ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
+  ["/dashboard.js", { url: new URL("../../public/dashboard.js", import.meta.url), type: "text/javascript; charset=utf-8" }]
+]);
 const dashboardHtmlUrl = new URL("../../public/index.html", import.meta.url);
 
 function sendJson(response, status, payload) {
@@ -78,6 +82,22 @@ export function createDashboardServer({ pool = null } = {}) {
           error: "Dashboard data is temporarily unavailable.",
           databaseConfigured: true
         });
+      }
+      return;
+    }
+
+    const asset = publicAssets.get(pathname);
+    if (asset) {
+      try {
+        const body = await readFile(asset.url);
+        response.writeHead(200, {
+          "content-type": asset.type,
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        response.end(body);
+      } catch {
+        sendJson(response, 500, { error: "Dashboard asset could not be loaded." });
       }
       return;
     }
