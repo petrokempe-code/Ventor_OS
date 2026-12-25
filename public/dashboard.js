@@ -30,6 +30,29 @@ function renderAgents(agents) {
   }
 }
 
+
+function renderRecords(rootId, items, emptyMessage, titleFor, detailFor) {
+  const root = $(rootId);
+  root.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = emptyMessage;
+    root.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement("article");
+    row.className = "record-row";
+    const title = document.createElement("strong");
+    title.textContent = titleFor(item);
+    const detail = document.createElement("span");
+    detail.textContent = detailFor(item);
+    row.append(title, detail);
+    root.append(row);
+  }
+}
+
 function setCount(id, value) {
   $(id).textContent = value === null || value === undefined ? "—" : String(value);
 }
@@ -41,7 +64,8 @@ async function refreshDashboard() {
   try {
     const [healthResponse, overviewResponse] = await Promise.all([
       fetch("/api/health", { headers: { accept: "application/json" } }),
-      fetch("/api/overview", { headers: { accept: "application/json" } })
+      fetch("/api/overview", { headers: { accept: "application/json" } }),
+      fetch("/api/data", { headers: { accept: "application/json" } })
     ]);
     if (healthResponse.status === 401 || overviewResponse.status === 401) {
       showLogin(true);
@@ -57,10 +81,10 @@ async function refreshDashboard() {
       $("agent-list").textContent = "Portfolio-Datenbank derzeit nicht erreichbar.";
       return;
     }
-    if (!overviewResponse.ok) {
+    if (!overviewResponse.ok || !dataResponse.ok) {
       throw new Error("Dashboard API unavailable");
     }
-    const overview = await overviewResponse.json();
+    const [overview, portfolio] = await Promise.all([overviewResponse.json(), dataResponse.json()]);
     $("connection-state").textContent = "API ERREICHBAR";
     $("connection-state").style.color = "var(--green)";
     const databaseReachable = health.databaseReachable === true;
@@ -77,7 +101,12 @@ async function refreshDashboard() {
     setCount("project-count", overview.counts.projects);
     setCount("task-count", overview.counts.tasks);
     setCount("approval-count", overview.counts.pendingApprovals);
+
     renderAgents(overview.agents);
+    renderRecords("business-list", portfolio.businesses, "Noch keine Unternehmen angelegt.", (item) => item.name, (item) => `${item.slug} · ${item.status}`);
+    renderRecords("project-list", portfolio.projects, "Noch keine Projekte angelegt.", (item) => item.name, (item) => `${item.business_name} · ${item.status}`);
+    renderRecords("task-list", portfolio.tasks, "Noch keine Aufgaben angelegt.", (item) => item.title, (item) => `${item.agent_id} · ${item.status} · ${item.action_class}`);
+    renderRecords("approval-list", portfolio.pendingApprovals, "Keine offenen Freigaben.", (item) => item.task_title, (item) => `${item.request_reason || "Keine Begründung"} · angefragt von ${item.requested_by}`);
     $("last-updated").textContent = `Aktualisiert: ${new Date().toLocaleTimeString("de-DE")}`;
   } catch {
     $("connection-state").textContent = "API NICHT ERREICHBAR";
