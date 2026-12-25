@@ -18,3 +18,5 @@
 .secondary-button{background:#263341;border:1px solid #405061;color:#dce5ed;border-radius:8px;padding:9px 13px;font-weight:650;cursor:pointer}
 .secondary-button:hover{background:#314254}
 @media(max-width:700px){.login-card{padding:27px 22px}}
+
+.record-list{display:grid;gap:8px;margin-top:15px}.record-row{display:grid;gap:3px;padding:10px 11px;background:var(--panel2);border:1px solid #2b3948;border-radius:8px;min-width:0}.record-row strong{font-size:11px;overflow-wrap:anywhere}.record-row span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
