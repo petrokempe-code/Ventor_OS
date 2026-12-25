@@ -63,7 +63,25 @@ export function createTaskRepository({ pool }) {
           })]
         );
 
-        return inserted.rows[0];
+        if (!planned.approvalRequired) return inserted.rows[0];
+
+        const approvalResult = await client.query(
+          `INSERT INTO approval_requests (task_id, requested_by, request_reason)
+           VALUES ($1::uuid, $2, $3)
+           RETURNING id, task_id, requested_by, request_reason, status, requested_at`,
+          [planned.id, input.createdBy, `Separate approval required for ${planned.actionClass} action.`]
+        );
+        const approval = approvalResult.rows[0] ?? null;
+        await client.query(
+          `INSERT INTO audit_events
+            (actor_type, actor_id, event_type, entity_type, entity_id, payload)
+           VALUES ('user', $1, 'approval.requested', 'approval_request', $2, $3::jsonb)`,
+          [input.createdBy, approval?.id ?? planned.id, JSON.stringify({
+            taskId: planned.id, actionClass: planned.actionClass
+          })]
+        );
+
+        return { ...inserted.rows[0], approval };
       });
     },
 
