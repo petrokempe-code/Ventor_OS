@@ -47,5 +47,5 @@ test("session expires and can be revoked", () => {
 test("session manager validates mandatory credentials and bounds session lifetime", () => {
   assert.throws(() => createSessionManager({ username: "", password: "secret" }), /credentials/);
   assert.throws(() => createSessionManager({ username: "owner", password: "" }), /credentials/);
-  assert.throws(() => createSessionManager({ username: "owner", password: "secret", ttlMs: 0 }), /ttlMs/);
+  assert.throws(() => createSessionManager({ username: "owner", password: "a-long-test-password", ttlMs: 0 }), /ttlMs/);
 });
