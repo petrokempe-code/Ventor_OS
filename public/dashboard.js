@@ -47,18 +47,23 @@ async function refreshDashboard() {
       showLogin(true);
       return;
     }
-    if (!healthResponse.ok || !overviewResponse.ok) {
+    if (!overviewResponse.ok) {
       throw new Error("Dashboard API unavailable");
     }
     const health = await healthResponse.json();
     const overview = await overviewResponse.json();
     $("connection-state").textContent = "API ERREICHBAR";
     $("connection-state").style.color = "var(--green)";
-    $("database-state").textContent = health.databaseConfigured ? "Konfiguriert" : "Nicht verbunden";
-    $("database-state").className = health.databaseConfigured ? "status-good" : "status-muted";
-    $("database-notice").textContent = health.databaseConfigured
-      ? "Datenbankverbindung ist konfiguriert. Kennzahlen werden aus PostgreSQL geladen."
-      : "Neon ist noch nicht verbunden. Kennzahlen bleiben leer, bis DATABASE_URL sicher konfiguriert ist.";
+    const databaseReachable = health.databaseReachable === true;
+    $("database-state").textContent = databaseReachable
+      ? "Verbunden"
+      : health.databaseConfigured ? "Nicht erreichbar" : "Nicht konfiguriert";
+    $("database-state").className = databaseReachable ? "status-good" : "status-muted";
+    $("database-notice").textContent = databaseReachable
+      ? "Neon/PostgreSQL antwortet auf den Verbindungstest. Kennzahlen werden live geladen."
+      : health.databaseConfigured
+        ? "DATABASE_URL ist gesetzt, aber PostgreSQL antwortet nicht. Zugangsdaten, Netzwerk und Neon-Status prüfen."
+        : "Neon ist noch nicht konfiguriert. Kennzahlen bleiben leer, bis DATABASE_URL sicher gesetzt ist.";
     setCount("business-count", overview.counts.businesses);
     setCount("project-count", overview.counts.projects);
     setCount("task-count", overview.counts.tasks);
