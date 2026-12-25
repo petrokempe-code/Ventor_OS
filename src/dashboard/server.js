@@ -1,6 +1,9 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { listAgents } from "../agents/registry.js";
+import { createPortfolioRepository } from "../repositories/portfolio-repository.js";
+import { createTaskRepository } from "../repositories/task-repository.js";
+import { createApprovalService } from "../services/approval-service.js";
 
 const publicAssets = new Map([
   ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
@@ -120,6 +123,116 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
     if (isManagementWrite && !sessions?.isAuthenticated(cookieHeader)) {
       sendJson(response, 401, { error: "Authentication required." });
       return;
+    }
+
+    if (isManagementWrite) {
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Content-Type must be application/json." });
+        return;
+      }
+      if (!pool) {
+        sendJson(response, 503, { error: "Management database is not configured." });
+        return;
+      }
+      const actor = sessions.getAuthenticatedActor(cookieHeader);
+      try {
+        const body = await readJsonBody(request);
+        const portfolio = createPortfolioRepository({ pool });
+        const tasks = createTaskRepository({ pool });
+        const approvals = createApprovalService({ pool });
+
+        if (pathname === "/api/businesses") {
+          if (typeof body.name !== "string" || !body.name.trim() ||
+              typeof body.slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug) ||
+              (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 2000))) {
+            sendJson(response, 400, { error: "Business name, slug or description is invalid." });
+            return;
+          }
+          const business = await portfolio.createBusiness({
+            name: body.name.trim(), slug: body.slug, description: body.description ?? "", createdBy: actor
+          });
+          sendJson(response, 201, { business });
+          return;
+        }
+
+        if (pathname === "/api/projects") {
+          if (typeof body.businessId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.businessId) ||
+              typeof body.name !== "string" || !body.name.trim() ||
+              (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 2000))) {
+            sendJson(response, 400, { error: "Project businessId, name or description is invalid." });
+            return;
+          }
+          const project = await portfolio.createProject({
+            businessId: body.businessId, name: body.name.trim(), description: body.description ?? "", createdBy: actor
+          });
+          sendJson(response, 201, { project });
+          return;
+        }
+
+        if (pathname === "/api/tasks") {
+          if (typeof body.title !== "string" || !body.title.trim() ||
+              typeof body.agentId !== "string" ||
+              !["internal", "external", "financial", "production", "destructive"].includes(body.actionClass) ||
+              (body.projectId !== undefined && body.projectId !== null &&
+                (typeof body.projectId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.projectId)))) {
+            sendJson(response, 400, { error: "Task title, agentId, actionClass or projectId is invalid." });
+            return;
+          }
+          const task = await tasks.createTask({
+            title: body.title.trim(), agentId: body.agentId, actionClass: body.actionClass,
+            projectId: body.projectId ?? null, createdBy: actor
+          });
+          let approval = null;
+          if (task.status === "pending_approval") {
+            approval = await approvals.requestApproval({
+              taskId: task.id, requestedBy: actor, reason: "Owner-created task requires explicit approval."
+            });
+          }
+          sendJson(response, 201, { task, approval, executionStarted: false });
+          return;
+        }
+
+        const decisionMatch = pathname.match(/^\/api\/approvals\/([0-9a-f-]+)\/decision$/i);
+        if (decisionMatch) {
+          if (!["approved", "rejected"].includes(body.decision) ||
+              (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 1000))) {
+            sendJson(response, 400, { error: "Approval decision or reason is invalid." });
+            return;
+          }
+          const approval = await approvals.decideApproval({
+            approvalId: decisionMatch[1], decision: body.decision, decidedBy: actor, reason: body.reason ?? ""
+          });
+          sendJson(response, 200, { approval, executionStarted: false });
+          return;
+        }
+      } catch (error) {
+        if (error?.statusCode === 413) {
+          sendJson(response, 413, { error: "Request body too large." });
+          return;
+        }
+        if (error instanceof SyntaxError || error?.message === "Invalid JSON body.") {
+          sendJson(response, 400, { error: "Invalid JSON body." });
+          return;
+        }
+        if (error instanceof TypeError || error?.message?.startsWith("Unknown agentId:")) {
+          sendJson(response, 400, { error: "Management request is invalid." });
+          return;
+        }
+        if (error?.code === "23505") {
+          sendJson(response, 409, { error: "A record with the same unique value already exists." });
+          return;
+        }
+        if (error?.message?.includes("Only a pending approval")) {
+          sendJson(response, 409, { error: "Approval is no longer pending." });
+          return;
+        }
+        sendJson(response, 503, { error: "Management operation could not be completed." });
+        return;
+      }
     }
 
     if (request.method !== "GET") {
