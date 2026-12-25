@@ -19,7 +19,7 @@ The system plans and records work; it does not automatically execute external ac
 - `src/agents/` — seven specialist role definitions.
 - `src/core/` — approval-aware task planning.
 - `src/db/` — PostgreSQL pool configuration.
-- `src/repositories/` — transactional task persistence.
+- `src/repositories/` — portfolio and task persistence.
 - `src/services/` — approval lifecycle.
 - `migrations/` — versioned SQL schema.
 - `test/` — automated tests.
