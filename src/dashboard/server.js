@@ -118,7 +118,7 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
       pathname === "/api/businesses" ||
       pathname === "/api/projects" ||
       pathname === "/api/tasks" ||
-      /^\/api\/approvals\/[0-9a-f-]+\/decision$/i.test(pathname)
+      /^\/api\/approvals\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/decision$/i.test(pathname)
     );
     if (isManagementWrite && !sessions?.isAuthenticated(cookieHeader)) {
       sendJson(response, 401, { error: "Authentication required." });
@@ -191,7 +191,7 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
           return;
         }
 
-        const decisionMatch = pathname.match(/^\/api\/approvals\/([0-9a-f-]+)\/decision$/i);
+        const decisionMatch = pathname.match(/^\/api\/approvals\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/decision$/i);
         if (decisionMatch) {
           if (!["approved", "rejected"].includes(body.decision) ||
               (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 1000))) {
