@@ -111,6 +111,17 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
       return;
     }
 
+    const isManagementWrite = request.method === "POST" && (
+      pathname === "/api/businesses" ||
+      pathname === "/api/projects" ||
+      pathname === "/api/tasks" ||
+      /^\/api\/approvals\/[0-9a-f-]+\/decision$/i.test(pathname)
+    );
+    if (isManagementWrite && !sessions?.isAuthenticated(cookieHeader)) {
+      sendJson(response, 401, { error: "Authentication required." });
+      return;
+    }
+
     if (request.method !== "GET") {
       response.setHeader("allow", "GET, POST");
       sendJson(response, 405, { error: "Method not allowed." });
