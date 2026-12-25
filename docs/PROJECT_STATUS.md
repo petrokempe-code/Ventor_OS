@@ -108,6 +108,8 @@ Phase 7 database safety and runtime readiness on branch `feature/venture-os-phas
 - [x] Required the explicit `--apply` flag before migration code can connect and write.
 - [x] Added tests for runtime configuration and migration flag safety.
 - [x] Documented secret rotation, least-privilege Neon role, backup review, and operator commands in `docs/specs/PHASE_7_DATABASE_SAFETY.md`.
+- [x] Added `npm run db:verify`, a read-only PostgreSQL identity check with sanitized output.
+- [x] Added tests for the identity query, missing pool, and secret-safe failure handling.
 - [x] GitHub Actions run #51757030510 passed: 61 tests, 0 failures, syntax check for 27 JavaScript files, and build.
 - [ ] Configure a rotated least-privilege Neon secret in a secure runtime secret store.
 - [ ] Perform a separately authorized read-only live connectivity check.
