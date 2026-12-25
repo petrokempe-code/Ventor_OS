@@ -20,3 +20,15 @@
 @media(max-width:700px){.login-card{padding:27px 22px}}
 
 .record-list{display:grid;gap:8px;margin-top:15px}.record-row{display:grid;gap:3px;padding:10px 11px;background:var(--panel2);border:1px solid #2b3948;border-radius:8px;min-width:0}.record-row strong{font-size:11px;overflow-wrap:anywhere}.record-row span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+
+.management-form{display:grid;align-content:start;gap:8px;padding:14px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-width:0}
+.management-form h3{margin:0 0 5px;font-size:13px}
+.management-form label{font-size:10px;color:#aab6c3}
+.management-form input,.management-form select,.management-form textarea{width:100%;min-width:0;padding:10px 11px;border-radius:7px;border:1px solid #3a4857;background:#0f151d;color:var(--text);font:inherit;font-size:11px}
+.management-form textarea{min-height:62px;resize:vertical}
+.management-form input:focus,.management-form select:focus,.management-form textarea:focus{outline:2px solid #b8f36b33;border-color:var(--accent)}
+.form-message{min-height:15px;margin:0;color:var(--accent);font-size:10px;overflow-wrap:anywhere}
+.approval-actions{display:flex;gap:7px;margin-top:5px}
+.approval-actions button{font-size:10px;padding:6px 9px}
+.danger-button{border-color:#74433e;color:#ffb1a6}
+@media(max-width:700px){.management-form{padding:12px}}

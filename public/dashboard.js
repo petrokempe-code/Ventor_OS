@@ -53,6 +53,89 @@ function renderRecords(rootId, items, emptyMessage, titleFor, detailFor) {
   }
 }
 
+function populateSelect(id, items, placeholder, labelFor) {
+  const select = $(id);
+  const previous = select.value;
+  select.replaceChildren();
+  const first = document.createElement("option");
+  first.value = "";
+  first.textContent = placeholder;
+  select.append(first);
+  for (const item of items) {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = labelFor(item);
+    select.append(option);
+  }
+  if (items.some((item) => item.id === previous)) select.value = previous;
+}
+
+function renderApprovals(items) {
+  const root = $("approval-list");
+  root.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "Keine offenen Freigaben.";
+    root.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement("article");
+    row.className = "record-row";
+    const title = document.createElement("strong");
+    title.textContent = item.task_title;
+    const detail = document.createElement("span");
+    detail.textContent = `${item.request_reason || "Keine Begründung"} · ${item.requested_by}`;
+    const actions = document.createElement("div");
+    actions.className = "approval-actions";
+    for (const decision of ["approved", "rejected"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = decision === "approved" ? "secondary-button" : "secondary-button danger-button";
+      button.textContent = decision === "approved" ? "Freigeben" : "Ablehnen";
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const response = await fetch(`/api/approvals/${encodeURIComponent(item.id)}/decision`, {
+            method: "POST",
+            headers: { "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify({ decision })
+          });
+          if (!response.ok) throw new Error("Freigabe konnte nicht gespeichert werden.");
+          await refreshDashboard();
+        } catch (error) {
+          detail.textContent = error.message;
+          button.disabled = false;
+        }
+      });
+      actions.append(button);
+    }
+    row.append(title, detail, actions);
+    root.append(row);
+  }
+}
+
+async function submitManagementForm(path, payload, messageId, successText) {
+  const message = $(messageId);
+  message.textContent = "Wird gespeichert …";
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Speichern fehlgeschlagen.");
+    message.textContent = successText;
+    await refreshDashboard();
+    return true;
+  } catch (error) {
+    message.textContent = error.message;
+    return false;
+  }
+}
+
 function setCount(id, value) {
   $(id).textContent = value === null || value === undefined ? "—" : String(value);
 }
@@ -106,7 +189,9 @@ async function refreshDashboard() {
     renderRecords("business-list", portfolio.businesses, "Noch keine Unternehmen angelegt.", (item) => item.name, (item) => `${item.slug} · ${item.status}`);
     renderRecords("project-list", portfolio.projects, "Noch keine Projekte angelegt.", (item) => item.name, (item) => `${item.business_name} · ${item.status}`);
     renderRecords("task-list", portfolio.tasks, "Noch keine Aufgaben angelegt.", (item) => item.title, (item) => `${item.agent_id} · ${item.status} · ${item.action_class}`);
-    renderRecords("approval-list", portfolio.pendingApprovals, "Keine offenen Freigaben.", (item) => item.task_title, (item) => `${item.request_reason || "Keine Begründung"} · angefragt von ${item.requested_by}`);
+    renderApprovals(portfolio.pendingApprovals);
+    populateSelect("project-business", portfolio.businesses, "Unternehmen auswählen", (item) => item.name);
+    populateSelect("task-project", portfolio.projects, "Ohne Projekt", (item) => item.name);
     $("last-updated").textContent = `Aktualisiert: ${new Date().toLocaleTimeString("de-DE")}`;
   } catch {
     $("connection-state").textContent = "API NICHT ERREICHBAR";
@@ -164,6 +249,38 @@ $("logout-button").addEventListener("click", async () => {
 });
 
 $("refresh-button").addEventListener("click", refreshDashboard);
+
+$("business-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const ok = await submitManagementForm("/api/businesses", {
+    name: $("business-name").value,
+    slug: $("business-slug").value,
+    description: $("business-description").value
+  }, "business-message", "Unternehmen angelegt.");
+  if (ok) event.currentTarget.reset();
+});
+
+$("project-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const ok = await submitManagementForm("/api/projects", {
+    businessId: $("project-business").value,
+    name: $("project-name").value,
+    description: $("project-description").value
+  }, "project-message", "Projekt angelegt.");
+  if (ok) event.currentTarget.reset();
+});
+
+$("task-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const projectId = $("task-project").value;
+  const ok = await submitManagementForm("/api/tasks", {
+    title: $("task-title").value,
+    agentId: $("task-agent").value,
+    actionClass: $("task-class").value,
+    ...(projectId ? { projectId } : {})
+  }, "task-message", "Aufgabe geplant. Geschützte Aktionen warten auf Freigabe.");
+  if (ok) event.currentTarget.reset();
+});
 
 async function initializeDashboard() {
   try {

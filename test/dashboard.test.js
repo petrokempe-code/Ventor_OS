@@ -256,3 +256,66 @@ test("dashboard serves its HTML and rejects unsupported methods and paths", asyn
     assert.equal(missing.status, 404);
   });
 });
+
+
+test("management write endpoints require an authenticated owner session", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/businesses`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Alpha", slug: "alpha" })
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: "Authentication required." });
+  });
+});
+
+test("all management write routes reject unauthenticated callers before processing bodies", async () => {
+  const paths = [
+    "/api/businesses",
+    "/api/projects",
+    "/api/tasks",
+    "/api/approvals/00000000-0000-4000-8000-000000000001/decision"
+  ];
+  await withServer({ pool: null }, async (baseUrl) => {
+    for (const path of paths) {
+      const response = await fetch(`${baseUrl}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({})
+      });
+      assert.equal(response.status, 401, path);
+      assert.deepEqual(await response.json(), { error: "Authentication required." });
+    }
+  });
+});
+
+test("authenticated management writes reject cross-origin and non-JSON requests", async () => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
+    const crossOrigin = await fetch(`${baseUrl}/api/businesses`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json", origin: "https://attacker.example" },
+      body: JSON.stringify({ name: "Alpha", slug: "alpha" })
+    });
+    assert.equal(crossOrigin.status, 403);
+
+    const wrongType = await fetch(`${baseUrl}/api/businesses`, {
+      method: "POST",
+      headers: { cookie, "content-type": "text/plain" },
+      body: "name=Alpha"
+    });
+    assert.equal(wrongType.status, 415);
+  });
+});
+
+
+test("dashboard navigation and footer identify the current Phase 6 management release", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(baseUrl);
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(html, /PHASE 6 · DATENINTEGRATION/);
+    assert.match(html, /Phase 6/);
+    assert.doesNotMatch(html, /PHASE 5 · DATENINTEGRATION|Phase 5/);
+  });
+});

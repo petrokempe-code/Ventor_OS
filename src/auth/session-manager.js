@@ -93,10 +93,15 @@ export function createSessionManager({
     return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`;
   }
 
+  function getAuthenticatedActor(cookieHeader) {
+    return isAuthenticated(cookieHeader) ? username : null;
+  }
+
   return Object.freeze({
     cookieName: COOKIE_NAME,
     authenticate,
     isAuthenticated,
+    getAuthenticatedActor,
     revoke,
     serializeCookie,
     clearCookie

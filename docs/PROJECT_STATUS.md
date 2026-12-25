@@ -6,7 +6,7 @@ Build an approval-aware operating system for coordinating a portfolio of indepen
 
 ## Current milestone
 
-Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-neon-integration`.
+Phase 8 migration and privilege readiness review on branch `feature/venture-os-phase-6-management-workflows`.
 
 ## Phase 1 — Implemented
 
@@ -76,3 +76,52 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 3. Review the migration and backup/restore path before explicitly applying it.
 4. Add tenant-aware business, project, task, and approval workflows.
 5. Complete browser-level and deployment security verification.
+
+
+## Phase 6 — Management workflows implemented on feature branch; verification in progress
+
+- [x] Documented the management API contract in `docs/specs/PHASE_6_MANAGEMENT_WORKFLOWS.md`.
+- [x] Added authenticated owner identity accessor; actor identity is derived server-side.
+- [x] Added protected POST endpoints for businesses, projects, tasks, and approval decisions.
+- [x] Enforced same-origin requests, JSON content type, request body limit, validation, and generic persistence errors.
+- [x] Added owner dashboard forms for business, project, and task creation.
+- [x] Added separate approval/rejection controls for each pending approval record.
+- [x] Five action classes are distinguished: internal, external, financial, production, destructive. The four protected classes remain pending approval; internal tasks may be ready.
+- [x] Protected task creation now creates its approval request and audit events in the same database transaction.
+- [x] Approval decisions update records only; response explicitly reports `executionStarted: false`.
+- [x] Added route authorization and transactional approval tests. The initial expected 401-vs-405 red test was observed.
+- [x] GitHub Actions run #51756013659 passed: 47 tests, syntax check for 23 JavaScript files, build.
+- [x] GitHub Actions run #51756026114 passed after dashboard styling changes.
+- [x] Latest GitHub Actions run #51756179681 passed: 52 tests, 0 failures, syntax check for 23 JavaScript files, build.
+- [x] Correct dashboard release labels to Phase 6 and add a regression test; GitHub Actions run #51756670246 passed: 53 tests, 0 failures, syntax check for 23 JavaScript files, build.
+- [ ] Add end-to-end browser verification for form submission and approval decisions.
+- [ ] Complete live Neon connectivity and migration verification separately before using persistent workflows.
+
+**Operational boundary:** No live Neon database has been connected; no migration has been run; no external message, payment, purchase, deployment, destructive operation, or automatic task execution has been performed. The Phase 6 work remains on its feature branch and PR #2; it has not been merged to `main`.
+
+
+## Phase 7 — Secure Neon connection preparation
+
+- [x] Added reusable read-only PostgreSQL connectivity probe using only `SELECT 1`.
+- [x] Added unit tests for successful probe, invalid pool, unexpected result, and connection failure.
+- [x] Added `npm run`-independent command `node scripts/check-db-connection.mjs`; errors are intentionally generic and never print connection details.
+- [x] Added manual GitHub Actions workflow `.github/workflows/neon-connectivity.yml`, using repository secret `NEON_APP_DATABASE_URL` and read-only contents permission.
+- [x] Documented secret rotation, least-privilege role, manual workflow steps, and migration boundary in `docs/specs/PHASE_7_NEON_CONNECTION.md`.
+- [x] GitHub Actions run #51757088807 passed: 57 tests, 0 failures; syntax check for 26 JavaScript files; build succeeded.
+- [ ] Add/rotate the Neon application-role secret in GitHub.
+- [ ] Run the manual connectivity workflow against Neon.
+- [ ] Review schema migration and role grants; backup/restore plan still required.
+- [ ] Obtain explicit authorization before applying migration 001.
+
+**Phase 7 operational boundary:** No secret has been created or read by the agent. No live database connection or migration has been run. The new workflow executes only a read-only `SELECT 1` check when manually dispatched.
+
+## Phase 8 — Migration and privilege readiness review
+
+- [x] Statically reviewed `migrations/001_initial_schema.sql`, `scripts/migrate.mjs`, and `src/db/pool.js`.
+- [x] Documented separation of migration-owner and runtime roles, required schema privileges, audit-trigger limitations, migration-ledger drift checks, and pre-migration safeguards in `docs/specs/PHASE_8_MIGRATION_READINESS_REVIEW.md`.
+- [ ] Rotate and configure the GitHub Actions secret `NEON_APP_DATABASE_URL`.
+- [ ] Run the read-only connectivity workflow.
+- [ ] Verify actual Neon PostgreSQL version, schema ownership, grants, backup/restore point, and migration-ledger state.
+- [ ] Obtain explicit authorization for migration 001 against the named target.
+
+**Phase 8 boundary:** Static source review only. No database connection, SQL execution, role creation, grant, migration, or deployment was performed.
