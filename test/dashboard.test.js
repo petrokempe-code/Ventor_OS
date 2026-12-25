@@ -32,7 +32,7 @@ test("dashboard health reports database as not configured without credentials", 
 });
 
 test("overview exposes the seven registered agents and explicit empty database state", async () => {
-  await withServer({ pool: null }, async (baseUrl) => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
     const response = await fetch(`${baseUrl}/api/overview`, { headers: { cookie } });
     const data = await response.json();
     assert.equal(response.status, 200);
@@ -62,7 +62,7 @@ test("overview reads persisted portfolio counts using a database pool", async ()
     }
   };
 
-  await withServer({ pool }, async (baseUrl) => {
+  await withServer({ pool }, async (baseUrl, cookie) => {
     const response = await fetch(`${baseUrl}/api/overview`, { headers: { cookie } });
     const data = await response.json();
     assert.equal(response.status, 200);
@@ -85,8 +85,8 @@ test("database query failures return a generic service error without leaking det
     }
   };
 
-  await withServer({ pool }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/overview`);
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/overview`, { headers: { cookie } });
     assert.equal(response.status, 503);
     const body = await response.json();
     assert.equal(body.error, "Dashboard data is temporarily unavailable.");
@@ -111,7 +111,7 @@ test("dashboard APIs reject unauthenticated requests and logout revokes the sess
 });
 
 test("login rejects invalid credentials and cross-origin requests", async () => {
-  await withServer({ pool: null }, async (baseUrl) => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
     const invalid = await fetch(`${baseUrl}/api/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -129,7 +129,7 @@ test("login rejects invalid credentials and cross-origin requests", async () => 
 });
 
 test("dashboard serves its HTML and rejects unsupported methods and paths", async () => {
-  await withServer({ pool: null }, async (baseUrl) => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
     const page = await fetch(baseUrl);
     assert.equal(page.status, 200);
     assert.match(page.headers.get("content-type"), /text\/html/);
