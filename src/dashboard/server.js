@@ -186,12 +186,7 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
             title: body.title.trim(), agentId: body.agentId, actionClass: body.actionClass,
             projectId: body.projectId ?? null, createdBy: actor
           });
-          let approval = null;
-          if (task.status === "pending_approval") {
-            approval = await approvals.requestApproval({
-              taskId: task.id, requestedBy: actor, reason: "Owner-created task requires explicit approval."
-            });
-          }
+          const approval = task.approval ?? null;
           sendJson(response, 201, { task, approval, executionStarted: false });
           return;
         }
