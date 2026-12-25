@@ -22,12 +22,18 @@ export function getDatabaseConfig(env = process.env) {
     throw new Error("DATABASE_URL must include a database host.");
   }
 
+  const sslMode = parsed.searchParams.get("sslmode");
+  if (!["require", "verify-ca", "verify-full"].includes(sslMode)) {
+    throw new Error("DATABASE_URL must enable TLS with sslmode=require or stronger.");
+  }
+
   return Object.freeze({
     connectionString,
     max: 5,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
-    application_name: "venture-os"
+    application_name: "venture-os",
+    ssl: Object.freeze({ rejectUnauthorized: true })
   });
 }
 
