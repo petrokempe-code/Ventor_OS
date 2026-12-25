@@ -2,9 +2,9 @@
 
 **Goal:** Add a safe PostgreSQL persistence layer for portfolio businesses, projects, tasks, approvals, and audit events.
 
-**Architecture:** Neon-compatible PostgreSQL via the `pg` package. SQL migration files define the schema. A migration ledger prevents reapplying a version. Task and approval services use explicit database transactions. Tests inject a fake pool/client and do not require real credentials or a live database.
+**Architecture:** Neon-compatible PostgreSQL via the `pg` package. SQL migration files define the schema. A migration ledger prevents reapplying a version. Portfolio, task, and approval services use explicit database transactions. Tests inject a fake pool/client and do not require real credentials or a live database.
 
-**Constraints:** No secrets in GitHub; no production migration; no external action execution; no unreviewed deployment. Keep Phase 1 APIs and approval policy compatible.
+**Constraints:** No secrets in Git; no production migration; no external action execution; no unreviewed deployment. Keep Phase 1 APIs and approval policy compatible.
 
 ## Task 1 — Database schema and connection configuration
 
@@ -14,23 +14,25 @@ Files:
 - Create `.env.example`
 - Modify `package.json`
 
-- [ ] Add tables: businesses, projects, tasks, approval_requests, audit_events.
-- [ ] Add foreign keys, checks, indexes, timestamps, and a partial unique index for one pending approval per task.
-- [ ] Add a PostgreSQL pool factory that requires `DATABASE_URL`, validates PostgreSQL URL format, and never logs credentials.
-- [ ] Add `pg` as a runtime dependency.
-- [ ] Verify missing or malformed database configuration fails closed.
+- [x] Add tables: businesses, projects, tasks, approval_requests, audit_events.
+- [x] Add foreign keys, checks, timestamps, indexes, and one pending approval per task.
+- [x] Add a PostgreSQL pool factory requiring `DATABASE_URL`, validating PostgreSQL URL and TLS.
+- [x] Add `pg` as a runtime dependency.
+- [x] Add tests for missing and malformed database configuration.
 
-## Task 2 — Transactional task persistence
+## Task 2 — Transactional portfolio and task persistence
 
 Files:
+- Create `src/repositories/portfolio-repository.js`
 - Create `src/repositories/task-repository.js`
+- Create `test/portfolio-repository.test.js`
 - Create `test/task-repository.test.js`
 
-- [ ] Implement task creation using the Phase 1 `planTask` policy function.
-- [ ] Require an actor identifier for the creator.
-- [ ] Insert the task and `task.created` audit event in one transaction.
-- [ ] Implement a bounded, parameterized task listing method.
-- [ ] Test successful commit, rollback, and parameterized values.
+- [x] Implement business and project creation/listing with audit events.
+- [x] Implement task creation using Phase 1 `planTask`.
+- [x] Require actor identity for writes.
+- [x] Commit records and their audit events atomically.
+- [x] Test successful commit, rollback, and parameterized values.
 
 ## Task 3 — Durable approval lifecycle
 
@@ -38,24 +40,24 @@ Files:
 - Create `src/services/approval-service.js`
 - Create `test/approval-service.test.js`
 
-- [ ] Implement approval requests only for tasks in `pending_approval`.
-- [ ] Prevent multiple pending approval requests for the same task.
-- [ ] Decide only pending requests; accept only approved/rejected decisions.
-- [ ] Update approval, task status, and audit event atomically.
-- [ ] Test invalid states, rollback, and decision persistence.
+- [x] Implement approval requests only for tasks in `pending_approval`.
+- [x] Prevent multiple pending approval requests for the same task.
+- [x] Decide only pending requests; accept only approved/rejected decisions.
+- [x] Update approval, task status, and audit event atomically.
+- [x] Test invalid states and decision persistence.
 
 ## Task 4 — Migration runner and CI
 
 Files:
 - Create `scripts/migrate.mjs`
-- Create `test/migration.test.js`
+- Create `test/schema.test.js`
 - Modify `package.json`
 - Modify `.github/workflows/ci.yml`
 
-- [ ] Add migration ledger and transactional migration runner.
-- [ ] Add `npm run migrate`; it must require explicit `DATABASE_URL` and is never part of build or test.
-- [ ] Update CI to install dependencies and run tests, syntax check, and build.
-- [ ] Ensure CI never receives a production database secret and never runs migrations.
+- [x] Add migration ledger and transactional migration runner with advisory lock.
+- [x] Add explicit `npm run migrate`; it requires `DATABASE_URL` and is never part of build or test.
+- [x] Update CI to install dependencies and run tests, syntax check, and build.
+- [x] Keep CI free of database credentials and migrations.
 
 ## Task 5 — Documentation and verification
 
@@ -64,6 +66,14 @@ Files:
 - Create `docs/VERIFICATION_PHASE_2.md`
 - Modify `docs/PROJECT_STATUS.md`
 
-- [ ] Document secure Neon environment setup, migration command, and rollback/backup precautions.
-- [ ] Record actual local/CI test results separately from database connectivity.
-- [ ] Leave live Neon connection and migration status pending until secure credentials and explicit production approval exist.
+- [x] Document secure Neon environment setup and explicit migration command.
+- [x] Record test, syntax, and build evidence separately from database connectivity.
+- [ ] Verify GitHub-hosted CI with the real `pg` package.
+- [ ] Configure Neon securely and obtain explicit approval before applying a live migration.
+
+## Remaining decisions
+
+- Authentication provider and user/role model.
+- Tenant isolation and PostgreSQL row-level security policies.
+- Deployment environment and secret manager.
+- Dedicated `venture-os` repository creation/migration.
