@@ -6,7 +6,7 @@ Build an approval-aware operating system for coordinating a portfolio of indepen
 
 ## Current milestone
 
-Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-neon-integration`.
+Phase 7 read-only database verification on branch `feature/venture-os-phase-7-database-verification`.
 
 ## Phase 1 — Implemented
 
@@ -97,3 +97,14 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 - [ ] Complete live Neon connectivity and migration verification separately before using persistent workflows.
 
 **Operational boundary:** No live Neon database has been connected; no migration has been run; no external message, payment, purchase, deployment, destructive operation, or automatic task execution has been performed. The Phase 6 work remains on its feature branch and PR #2; it has not been merged to `main`.
+
+
+## Phase 7 — Read-only database verification
+
+- [x] Added `verifyDatabase(pool)` to query database, role, schema, and PostgreSQL server version without modifying data.
+- [x] Added `npm run db:verify` CLI; it prints only connection metadata and sanitized errors.
+- [x] Added tests for successful read-only identity checks, missing pool, and secret-safe failure handling.
+- [ ] Verify a live Neon connection using a newly rotated, least-privilege application credential stored outside source control.
+- [ ] Review the initial schema migration and backup/restore procedure before requesting a separate execution approval.
+
+**Boundary:** Phase 7 verification command is read-only. It does not create schema objects, run migrations, or modify data. No live Neon credentials are stored in this repository.
