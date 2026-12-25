@@ -8,11 +8,12 @@ const publicAssets = new Map([
 ]);
 const dashboardHtmlUrl = new URL("../../public/index.html", import.meta.url);
 
-function sendJson(response, status, payload) {
+function sendJson(response, status, payload, headers = {}) {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
-    "x-content-type-options": "nosniff"
+    "x-content-type-options": "nosniff",
+    ...headers
   });
   response.end(JSON.stringify(payload));
 }
@@ -28,31 +29,135 @@ function sendHtml(response, html) {
   response.end(html);
 }
 
-export function createDashboardServer({ pool = null } = {}) {
+async function readJsonBody(request) {
+  let raw = "";
+  for await (const chunk of request) {
+    raw += chunk.toString("utf8");
+    if (Buffer.byteLength(raw, "utf8") > 4096) {
+      const error = new Error("Request body too large.");
+      error.statusCode = 413;
+      throw error;
+    }
+  }
+  try {
+    const body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid body.");
+    return body;
+  } catch {
+    const error = new Error("Invalid JSON body.");
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+function sameOrigin(request) {
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === request.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+export function createDashboardServer({ pool = null, sessions = null } = {}) {
   return createServer(async (request, response) => {
+    const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+    const cookieHeader = request.headers.cookie ?? "";
+
+    if (pathname === "/api/login" && request.method === "POST") {
+      if (!sessions) {
+        sendJson(response, 503, { error: "Authentication is not configured." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Content-Type must be application/json." });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request);
+        const token = sessions.authenticate(body.username, body.password);
+        if (!token) {
+          sendJson(response, 401, { error: "Invalid username or password." });
+          return;
+        }
+        sendJson(response, 200, { ok: true }, { "set-cookie": sessions.serializeCookie(token) });
+      } catch (error) {
+        sendJson(response, error.statusCode ?? 400, { error: error.statusCode === 413 ? "Request body too large." : "Invalid login request." });
+      }
+      return;
+    }
+
+    if (pathname === "/api/logout" && request.method === "POST") {
+      if (!sessions) {
+        sendJson(response, 503, { error: "Authentication is not configured." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      sessions.revoke(cookieHeader);
+      sendJson(response, 200, { ok: true }, { "set-cookie": sessions.clearCookie() });
+      return;
+    }
+
+    if (pathname === "/api/session" && request.method === "GET") {
+      sendJson(response, 200, { authenticated: Boolean(sessions?.isAuthenticated(cookieHeader)) });
+      return;
+    }
+
     if (request.method !== "GET") {
-      response.setHeader("allow", "GET");
+      response.setHeader("allow", "GET, POST");
       sendJson(response, 405, { error: "Method not allowed." });
       return;
     }
 
-    const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
-
-    if (pathname === "/api/health") {
-      sendJson(response, 200, { ok: true, databaseConfigured: Boolean(pool) });
+    const asset = publicAssets.get(pathname);
+    if (asset) {
+      try {
+        const body = await readFile(asset.url);
+        response.writeHead(200, {
+          "content-type": asset.type,
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        response.end(body);
+      } catch {
+        sendJson(response, 500, { error: "Dashboard asset could not be loaded." });
+      }
       return;
     }
 
-    if (pathname === "/api/overview") {
+    if (pathname === "/" || pathname === "/index.html") {
+      try {
+        const html = await readFile(dashboardHtmlUrl, "utf8");
+        sendHtml(response, html);
+      } catch {
+        sendJson(response, 500, { error: "Dashboard UI could not be loaded." });
+      }
+      return;
+    }
+
+    if (pathname === "/api/health" || pathname === "/api/overview") {
+      if (!sessions?.isAuthenticated(cookieHeader)) {
+        sendJson(response, 401, { error: "Authentication required." });
+        return;
+      }
+
+      if (pathname === "/api/health") {
+        sendJson(response, 200, { ok: true, databaseConfigured: Boolean(pool) });
+        return;
+      }
+
       if (!pool) {
         sendJson(response, 200, {
           databaseConfigured: false,
-          counts: {
-            businesses: null,
-            projects: null,
-            tasks: null,
-            pendingApprovals: null
-          },
+          counts: { businesses: null, projects: null, tasks: null, pendingApprovals: null },
           agents: listAgents()
         });
         return;
@@ -82,32 +187,6 @@ export function createDashboardServer({ pool = null } = {}) {
           error: "Dashboard data is temporarily unavailable.",
           databaseConfigured: true
         });
-      }
-      return;
-    }
-
-    const asset = publicAssets.get(pathname);
-    if (asset) {
-      try {
-        const body = await readFile(asset.url);
-        response.writeHead(200, {
-          "content-type": asset.type,
-          "cache-control": "no-store",
-          "x-content-type-options": "nosniff"
-        });
-        response.end(body);
-      } catch {
-        sendJson(response, 500, { error: "Dashboard asset could not be loaded." });
-      }
-      return;
-    }
-
-    if (pathname === "/" || pathname === "/index.html") {
-      try {
-        const html = await readFile(dashboardHtmlUrl, "utf8");
-        sendHtml(response, html);
-      } catch {
-        sendJson(response, 500, { error: "Dashboard UI could not be loaded." });
       }
       return;
     }
