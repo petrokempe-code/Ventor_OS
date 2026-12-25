@@ -6,37 +6,45 @@ Build an approval-aware operating system for coordinating a portfolio of indepen
 
 ## Current milestone
 
-Phase 1 foundation implemented and locally verified on branch `feature/venture-os-phase-1` in `petrokempe-code/Ventor_OS`.
+Phase 2 persistence foundation implemented on branch `feature/venture-os-phase-2-persistence` in `petrokempe-code/Ventor_OS`.
 
-## Completed in GitHub
+## Phase 1
 
-- [x] Approved technical specification: `docs/specs/VENTURE_OS_SPEC.md`.
-- [x] Phase 1 implementation plan: `docs/plans/2026-12-25-venture-os-phase-1.md`.
-- [x] Seven-role specialist registry.
-- [x] Pure task planner with approval gates for external, financial, production, and destructive actions.
-- [x] Unit tests for registry, routing, invalid input, and approval classification.
-- [x] Build smoke test, syntax-check script, and source build script.
-- [x] GitHub Actions workflow for Node.js 22.
-- [x] Architecture and repository documentation.
+- [x] Seven specialist agent registry and deterministic task planner.
+- [x] Approval classification for external, financial, production, and destructive actions.
+- [x] Unit tests, syntax check, build, and CI workflow definition.
+
+## Phase 2 — Implemented
+
+- [x] PostgreSQL schema for businesses, projects, tasks, approval requests, and audit events.
+- [x] Database pool configuration requiring `DATABASE_URL` and TLS certificate verification.
+- [x] Transactional task creation and audit event persistence.
+- [x] Approval request and decision service with transactional status updates.
+- [x] Database-level approval-state constraints and one-pending-approval-per-task index.
+- [x] Immutable audit-event trigger.
+- [x] Explicit migration runner with ledger and advisory lock.
+- [x] Tests for persistence, approvals, connection configuration, schema safeguards, and build.
+- [x] Database setup and verification documentation.
 
 ## Verification state
 
-- GitHub branch and file writes: confirmed.
-- Local tests: PASS — 11/11 using source fetched from the GitHub feature branch.
-- Syntax check: PASS — 7 JavaScript files.
+- Local isolated unit tests: PASS — 24/24. The test harness used a local `pg` import stub; no live PostgreSQL connection was made.
+- Syntax check: PASS — 15 JavaScript files.
 - Build: PASS — generated `dist/src`.
 - GitHub Actions: pending; no run result was available when checked.
-- Production deployment and live integrations: not started.
+- Live Neon connection and migration: not started.
+- Stripe and external agent execution: not started.
 
 ## Blockers and limitations
 
-- Repository creation is not exposed by the connected GitHub integration. This is a staging implementation in `Ventor_OS`, not a newly created `venture-os` repository.
-- Neon and Stripe credentials are not configured or used.
-- Dashboard, authentication, persistent database, and live agent providers are outside Phase 1.
+- Repository creation is not exposed by the connected GitHub integration. Work remains staged in `Ventor_OS`, not a dedicated `venture-os` repository.
+- A rotated, least-privilege Neon connection must be configured securely before database connectivity.
+- Authentication, tenant isolation/RLS, dashboard, live model providers, and Stripe are later phases.
 
 ## Next actions
 
-1. Confirm the GitHub Actions run result.
-2. Complete Phase 1 acceptance review.
-3. Create/migrate to a dedicated `venture-os` repository when repository creation is available.
-4. Plan Phase 2 persistence and durable approval/audit records.
+1. Confirm GitHub Actions with the real `pg` dependency.
+2. Configure Neon credentials securely after rotation and verify the target database.
+3. Review backups and obtain explicit approval before applying migrations.
+4. Add authentication and tenant isolation before multi-user access.
+5. Build the dashboard and connect the orchestrator to persisted tasks.
