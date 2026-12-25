@@ -27,7 +27,51 @@ test("dashboard health reports database as not configured without credentials", 
   await withServer({ pool: null }, async (baseUrl, cookie) => {
     const response = await fetch(`${baseUrl}/api/health`, { headers: { cookie } });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { ok: true, databaseConfigured: false });
+    assert.deepEqual(await response.json(), { ok: true, databaseConfigured: false, databaseReachable: false });
+  });
+});
+
+
+test("dashboard health performs a live database probe and reports reachability", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql) {
+      calls.push(sql);
+      return { rows: [{ result: 1 }] };
+    }
+  };
+
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/health`, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      ok: true,
+      databaseConfigured: true,
+      databaseReachable: true
+    });
+    assert.equal(calls.length, 1);
+    assert.match(calls[0], /SELECT 1/i);
+  });
+});
+
+test("dashboard health reports an unavailable database without leaking connection details", async () => {
+  const pool = {
+    async query() {
+      throw new Error("private-hostname.example password=secret");
+    }
+  };
+
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/health`, { headers: { cookie } });
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.deepEqual(body, {
+      ok: false,
+      databaseConfigured: true,
+      databaseReachable: false,
+      error: "Database connection is unavailable."
+    });
+    assert.equal(JSON.stringify(body).includes("secret"), false);
   });
 });
 
