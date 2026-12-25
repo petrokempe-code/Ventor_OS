@@ -46,7 +46,7 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 - [x] Generic database outage response; connection details and credentials are not returned.
 - [x] Dashboard labels database as connected only after a successful probe.
 - [x] Tests added for no configuration, successful probe, and failed probe without secret leakage.
-- [ ] Fresh GitHub Actions verification for this branch.
+- [x] GitHub Actions run #51754662019 and #51754672476 passed: 40 tests, syntax check for 23 files, and build.
 - [ ] Live Neon connection test using a rotated, least-privilege secret.
 - [ ] Review and explicit execution of the initial migration.
 
@@ -54,7 +54,7 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 
 - Phase 3 evidence: `docs/VERIFICATION_PHASE_3.md`.
 - Phase 4 evidence: `docs/VERIFICATION_PHASE_4.md`.
-- Phase 5 CI evidence: pending.
+- Phase 5 evidence: `docs/VERIFICATION_PHASE_5.md`.
 - No live Neon connection, migration, or public deployment has been performed.
 
 ## Security boundary
