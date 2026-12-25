@@ -57,7 +57,7 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 
 - Phase 3 evidence: `docs/VERIFICATION_PHASE_3.md`.
 - Phase 4 evidence: `docs/VERIFICATION_PHASE_4.md`.
-- Phase 5 evidence: `docs/VERIFICATION_PHASE_5.md`.
+- Phase 5 evidence: `docs/VERIFICATION_PHASE_5.md` (including read-only data API and dashboard lists).
 - No live Neon connection, migration, or public deployment has been performed.
 
 ## Security boundary
