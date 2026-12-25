@@ -45,7 +45,10 @@ Phase 5 database connectivity diagnostics on branch `feature/venture-os-phase-5-
 - [x] Distinguish database configured from database reachable.
 - [x] Generic database outage response; connection details and credentials are not returned.
 - [x] Dashboard labels database as connected only after a successful probe.
-- [x] Tests added for no configuration, successful probe, and failed probe without secret leakage.
+- [x] Tests cover no configuration, successful probe, and failed probe without secret leakage.
+- [x] Authenticated read-only `/api/data` endpoint returns bounded business, project, task, and pending-approval records.
+- [x] Dashboard renders real portfolio records with safe `textContent` rendering; no example records are fabricated.
+- [x] Data endpoint tests cover authentication, empty unconfigured state, bounded results, and generic failure handling.
 - [x] GitHub Actions run #51754662019 and #51754672476 passed: 40 tests, syntax check for 23 files, and build.
 - [ ] Live Neon connection test using a rotated, least-privilege secret.
 - [ ] Review and explicit execution of the initial migration.
