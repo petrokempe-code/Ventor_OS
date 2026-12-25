@@ -68,6 +68,22 @@ test("overview reads persisted portfolio counts using a database pool", async ()
   });
 });
 
+test("database query failures return a generic service error without leaking details", async () => {
+  const pool = {
+    async query() {
+      throw new Error("sensitive database hostname and password must not be exposed");
+    }
+  };
+
+  await withServer({ pool }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/overview`);
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.error, "Dashboard data is temporarily unavailable.");
+    assert.equal(JSON.stringify(body).includes("password"), false);
+  });
+});
+
 test("dashboard serves its HTML and rejects unsupported methods and paths", async () => {
   await withServer({ pool: null }, async (baseUrl) => {
     const page = await fetch(baseUrl);
