@@ -1,0 +1,383 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { listAgents } from "../agents/registry.js";
+import { createPortfolioRepository } from "../repositories/portfolio-repository.js";
+import { createTaskRepository } from "../repositories/task-repository.js";
+import { createApprovalService } from "../services/approval-service.js";
+
+const publicAssets = new Map([
+  ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
+  ["/dashboard.js", { url: new URL("../../public/dashboard.js", import.meta.url), type: "text/javascript; charset=utf-8" }]
+]);
+const dashboardHtmlUrl = new URL("../../public/index.html", import.meta.url);
+
+function sendJson(response, status, payload, headers = {}) {
+  response.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    ...headers
+  });
+  response.end(JSON.stringify(payload));
+}
+
+function sendHtml(response, html) {
+  response.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+  });
+  response.end(html);
+}
+
+async function readJsonBody(request) {
+  let raw = "";
+  for await (const chunk of request) {
+    raw += chunk.toString("utf8");
+    if (Buffer.byteLength(raw, "utf8") > 4096) {
+      const error = new Error("Request body too large.");
+      error.statusCode = 413;
+      throw error;
+    }
+  }
+  try {
+    const body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid body.");
+    return body;
+  } catch {
+    const error = new Error("Invalid JSON body.");
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+function sameOrigin(request) {
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === request.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+export function createDashboardServer({ pool = null, sessions = null } = {}) {
+  return createServer(async (request, response) => {
+    const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+    const cookieHeader = request.headers.cookie ?? "";
+
+    if (pathname === "/api/login" && request.method === "POST") {
+      if (!sessions) {
+        sendJson(response, 503, { error: "Authentication is not configured." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Content-Type must be application/json." });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request);
+        const token = sessions.authenticate(body.username, body.password);
+        if (!token) {
+          sendJson(response, 401, { error: "Invalid username or password." });
+          return;
+        }
+        sendJson(response, 200, { ok: true }, { "set-cookie": sessions.serializeCookie(token) });
+      } catch (error) {
+        sendJson(response, error.statusCode ?? 400, { error: error.statusCode === 413 ? "Request body too large." : "Invalid login request." });
+      }
+      return;
+    }
+
+    if (pathname === "/api/logout" && request.method === "POST") {
+      if (!sessions) {
+        sendJson(response, 503, { error: "Authentication is not configured." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      sessions.revoke(cookieHeader);
+      sendJson(response, 200, { ok: true }, { "set-cookie": sessions.clearCookie() });
+      return;
+    }
+
+    if (pathname === "/api/session" && request.method === "GET") {
+      sendJson(response, 200, { authenticated: Boolean(sessions?.isAuthenticated(cookieHeader)) });
+      return;
+    }
+
+    const isManagementWrite = request.method === "POST" && (
+      pathname === "/api/businesses" ||
+      pathname === "/api/projects" ||
+      pathname === "/api/tasks" ||
+      /^\/api\/approvals\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/decision$/i.test(pathname)
+    );
+    if (isManagementWrite && !sessions?.isAuthenticated(cookieHeader)) {
+      sendJson(response, 401, { error: "Authentication required." });
+      return;
+    }
+
+    if (isManagementWrite) {
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Content-Type must be application/json." });
+        return;
+      }
+      if (!pool) {
+        sendJson(response, 503, { error: "Management database is not configured." });
+        return;
+      }
+      const actor = sessions.getAuthenticatedActor(cookieHeader);
+      try {
+        const body = await readJsonBody(request);
+        const portfolio = createPortfolioRepository({ pool });
+        const tasks = createTaskRepository({ pool });
+        const approvals = createApprovalService({ pool });
+
+        if (pathname === "/api/businesses") {
+          if (typeof body.name !== "string" || !body.name.trim() ||
+              typeof body.slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug) ||
+              (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 2000))) {
+            sendJson(response, 400, { error: "Business name, slug or description is invalid." });
+            return;
+          }
+          const business = await portfolio.createBusiness({
+            name: body.name.trim(), slug: body.slug, description: body.description ?? "", createdBy: actor
+          });
+          sendJson(response, 201, { business });
+          return;
+        }
+
+        if (pathname === "/api/projects") {
+          if (typeof body.businessId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.businessId) ||
+              typeof body.name !== "string" || !body.name.trim() ||
+              (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 2000))) {
+            sendJson(response, 400, { error: "Project businessId, name or description is invalid." });
+            return;
+          }
+          const project = await portfolio.createProject({
+            businessId: body.businessId, name: body.name.trim(), description: body.description ?? "", createdBy: actor
+          });
+          sendJson(response, 201, { project });
+          return;
+        }
+
+        if (pathname === "/api/tasks") {
+          if (typeof body.title !== "string" || !body.title.trim() ||
+              typeof body.agentId !== "string" ||
+              !["internal", "external", "financial", "production", "destructive"].includes(body.actionClass) ||
+              (body.projectId !== undefined && body.projectId !== null &&
+                (typeof body.projectId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.projectId)))) {
+            sendJson(response, 400, { error: "Task title, agentId, actionClass or projectId is invalid." });
+            return;
+          }
+          const task = await tasks.createTask({
+            title: body.title.trim(), agentId: body.agentId, actionClass: body.actionClass,
+            projectId: body.projectId ?? null, createdBy: actor
+          });
+          const approval = task.approval ?? null;
+          sendJson(response, 201, { task, approval, executionStarted: false });
+          return;
+        }
+
+        const decisionMatch = pathname.match(/^\/api\/approvals\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/decision$/i);
+        if (decisionMatch) {
+          if (!["approved", "rejected"].includes(body.decision) ||
+              (body.reason !== undefined && (typeof body.reason !== "string" || body.reason.length > 1000))) {
+            sendJson(response, 400, { error: "Approval decision or reason is invalid." });
+            return;
+          }
+          const approval = await approvals.decideApproval({
+            approvalId: decisionMatch[1], decision: body.decision, decidedBy: actor, reason: body.reason ?? ""
+          });
+          sendJson(response, 200, { approval, executionStarted: false });
+          return;
+        }
+      } catch (error) {
+        if (error?.statusCode === 413) {
+          sendJson(response, 413, { error: "Request body too large." });
+          return;
+        }
+        if (error instanceof SyntaxError || error?.message === "Invalid JSON body.") {
+          sendJson(response, 400, { error: "Invalid JSON body." });
+          return;
+        }
+        if (error instanceof TypeError || error?.message?.startsWith("Unknown agentId:")) {
+          sendJson(response, 400, { error: "Management request is invalid." });
+          return;
+        }
+        if (error?.code === "23505") {
+          sendJson(response, 409, { error: "A record with the same unique value already exists." });
+          return;
+        }
+        if (error?.message?.includes("Only a pending approval")) {
+          sendJson(response, 409, { error: "Approval is no longer pending." });
+          return;
+        }
+        sendJson(response, 503, { error: "Management operation could not be completed." });
+        return;
+      }
+    }
+
+    if (request.method !== "GET") {
+      response.setHeader("allow", "GET, POST");
+      sendJson(response, 405, { error: "Method not allowed." });
+      return;
+    }
+
+    const asset = publicAssets.get(pathname);
+    if (asset) {
+      try {
+        const body = await readFile(asset.url);
+        response.writeHead(200, {
+          "content-type": asset.type,
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        });
+        response.end(body);
+      } catch {
+        sendJson(response, 500, { error: "Dashboard asset could not be loaded." });
+      }
+      return;
+    }
+
+    if (pathname === "/" || pathname === "/index.html") {
+      try {
+        const html = await readFile(dashboardHtmlUrl, "utf8");
+        sendHtml(response, html);
+      } catch {
+        sendJson(response, 500, { error: "Dashboard UI could not be loaded." });
+      }
+      return;
+    }
+
+    if (pathname === "/api/health" || pathname === "/api/overview" || pathname === "/api/data") {
+      if (!sessions?.isAuthenticated(cookieHeader)) {
+        sendJson(response, 401, { error: "Authentication required." });
+        return;
+      }
+
+      if (pathname === "/api/health") {
+        if (!pool) {
+          sendJson(response, 200, {
+            ok: true,
+            databaseConfigured: false,
+            databaseReachable: false
+          });
+          return;
+        }
+
+        try {
+          await pool.query("SELECT 1");
+          sendJson(response, 200, {
+            ok: true,
+            databaseConfigured: true,
+            databaseReachable: true
+          });
+        } catch {
+          sendJson(response, 503, {
+            ok: false,
+            databaseConfigured: true,
+            databaseReachable: false,
+            error: "Database connection is unavailable."
+          });
+        }
+        return;
+      }
+
+      if (pathname === "/api/data") {
+        if (!pool) {
+          sendJson(response, 200, {
+            databaseConfigured: false,
+            businesses: [],
+            projects: [],
+            tasks: [],
+            pendingApprovals: []
+          });
+          return;
+        }
+
+        try {
+          const limit = 50;
+          const [businesses, projects, tasks, pendingApprovals] = await Promise.all([
+            pool.query(
+              "SELECT id, name, slug, description, status, created_at, updated_at FROM businesses ORDER BY created_at DESC LIMIT $1",
+              [limit]
+            ),
+            pool.query(
+              "SELECT p.id, p.business_id, b.name AS business_name, p.name, p.description, p.status, p.created_at, p.updated_at FROM projects p JOIN businesses b ON b.id = p.business_id ORDER BY p.created_at DESC LIMIT $1",
+              [limit]
+            ),
+            pool.query(
+              "SELECT id, project_id, title, agent_id, action_class, status, created_by, created_at, updated_at FROM tasks ORDER BY created_at DESC LIMIT $1",
+              [limit]
+            ),
+            pool.query(
+              "SELECT ar.id, ar.task_id, t.title AS task_title, ar.requested_by, ar.request_reason, ar.status, ar.requested_at FROM approval_requests ar JOIN tasks t ON t.id = ar.task_id WHERE ar.status = 'pending' ORDER BY ar.requested_at DESC LIMIT $1",
+              [limit]
+            )
+          ]);
+          sendJson(response, 200, {
+            databaseConfigured: true,
+            businesses: businesses.rows,
+            projects: projects.rows,
+            tasks: tasks.rows,
+            pendingApprovals: pendingApprovals.rows
+          });
+        } catch {
+          sendJson(response, 503, { error: "Portfolio data is temporarily unavailable." });
+        }
+        return;
+      }
+
+      if (!pool) {
+        sendJson(response, 200, {
+          databaseConfigured: false,
+          counts: { businesses: null, projects: null, tasks: null, pendingApprovals: null },
+          agents: listAgents()
+        });
+        return;
+      }
+
+      try {
+        const result = await pool.query(`
+          SELECT
+            (SELECT COUNT(*)::int FROM businesses) AS businesses,
+            (SELECT COUNT(*)::int FROM projects) AS projects,
+            (SELECT COUNT(*)::int FROM tasks) AS tasks,
+            (SELECT COUNT(*)::int FROM approval_requests WHERE status = 'pending') AS pending_approvals
+        `);
+        const row = result.rows[0] ?? {};
+        sendJson(response, 200, {
+          databaseConfigured: true,
+          counts: {
+            businesses: Number(row.businesses ?? 0),
+            projects: Number(row.projects ?? 0),
+            tasks: Number(row.tasks ?? 0),
+            pendingApprovals: Number(row.pending_approvals ?? 0)
+          },
+          agents: listAgents()
+        });
+      } catch {
+        sendJson(response, 503, {
+          error: "Dashboard data is temporarily unavailable.",
+          databaseConfigured: true
+        });
+      }
+      return;
+    }
+
+    sendJson(response, 404, { error: "Not found." });
+  });
+}

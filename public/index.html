@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <title>VENTURE OS — Command Center</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <section class="login-screen" id="login-screen" aria-labelledby="login-title">
+    <form class="login-card" id="login-form">
+      <div class="brand-mark login-mark">V</div>
+      <p class="eyebrow">PORTFOLIO COMMAND</p>
+      <h1 id="login-title">VENTURE OS</h1>
+      <p class="login-description">Melde dich an, um dein Unternehmensportfolio sicher zu verwalten.</p>
+      <label for="login-username">Benutzername</label>
+      <input id="login-username" name="username" autocomplete="username" required maxlength="256">
+      <label for="login-password">Passwort</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="1024">
+      <p class="login-error" id="login-error" role="alert" aria-live="polite"></p>
+      <button class="refresh-button login-submit" type="submit" id="login-submit">Anmelden</button>
+    </form>
+  </section>
+  <div class="shell" id="dashboard-shell" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="VENTURE OS Startseite">
+        <span class="brand-mark">V</span>
+        <span><strong>VENTURE OS</strong><small>PORTFOLIO COMMAND</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav aria-label="Hauptnavigation">
+        <a class="nav-item active" href="#overview"><span>◫</span> Übersicht</a>
+        <a class="nav-item" href="#business"><span>▦</span> Unternehmen</a>
+        <a class="nav-item" href="#projects"><span>⌘</span> Projekte</a>
+        <a class="nav-item" href="#tasks"><span>☷</span> Aufgaben</a>
+        <a class="nav-item" href="#agents"><span>◈</span> Agenten</a>
+        <a class="nav-item" href="#approvals"><span>✓</span> Freigaben</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="system-state"><span class="pulse"></span><span>STEUERUNG AKTIV</span></div>
+        <small>PHASE 6 · DATENINTEGRATION</small>
+      </div>
+    </aside>
+
+    <main class="main" id="overview">
+      <header class="topbar">
+        <div><p class="eyebrow">PORTFOLIO MANAGEMENT / COMMAND CENTER</p><h1>Unternehmensübersicht</h1></div>
+        <div class="top-actions">
+          <span class="connection" id="connection-state">VERBINDUNG WIRD GEPRÜFT</span>
+          <button id="logout-button" class="secondary-button" type="button">Abmelden</button>
+          <button id="refresh-button" class="refresh-button" type="button">↻ Aktualisieren</button>
+        </div>
+      </header>
+
+      <section class="welcome">
+        <div><p class="eyebrow">ZENTRALE STEUERUNG</p><h2>Ein System. Mehrere Unternehmen.</h2><p>Behalte Projekte, Aufgaben und spezialisierte Agenten zentral im Blick.</p></div>
+        <div class="welcome-orbit" aria-hidden="true"><span></span><i></i><b></b></div>
+      </section>
+
+      <section class="section panel" id="management">
+        <div class="section-heading"><div><p class="eyebrow">OWNER WORKSPACE</p><h2>Verwaltungsaktionen</h2></div><span class="count-pill">FREIGABEPFLICHTIG</span></div>
+        <div class="lower-grid">
+          <form class="management-form" id="business-form">
+            <h3>Unternehmen anlegen</h3>
+            <label for="business-name">Name</label><input id="business-name" required maxlength="160">
+            <label for="business-slug">Slug</label><input id="business-slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="100" placeholder="mein-unternehmen">
+            <label for="business-description">Beschreibung</label><textarea id="business-description" maxlength="2000"></textarea>
+            <button class="refresh-button" type="submit">Unternehmen speichern</button><p class="form-message" id="business-message" aria-live="polite"></p>
+          </form>
+          <form class="management-form" id="project-form">
+            <h3>Projekt anlegen</h3>
+            <label for="project-business">Unternehmen</label><select id="project-business" required><option value="">Zuerst Unternehmen laden</option></select>
+            <label for="project-name">Projektname</label><input id="project-name" required maxlength="160">
+            <label for="project-description">Beschreibung</label><textarea id="project-description" maxlength="2000"></textarea>
+            <button class="refresh-button" type="submit">Projekt speichern</button><p class="form-message" id="project-message" aria-live="polite"></p>
+          </form>
+          <form class="management-form" id="task-form">
+            <h3>Aufgabe planen</h3>
+            <label for="task-title">Aufgabentitel</label><input id="task-title" required maxlength="240">
+            <label for="task-agent">Agent</label><select id="task-agent" required>
+              <option value="project-manager">Project Manager</option><option value="developer">Development Agent</option><option value="marketing">Marketing Agent</option><option value="sales">Sales Agent</option><option value="finance">Finance Agent</option><option value="quality">Quality Agent</option><option value="automation">Automation Agent</option>
+            </select>
+            <label for="task-class">Aktionsklasse</label><select id="task-class" required>
+              <option value="internal">Intern</option><option value="external">Externe Kommunikation</option><option value="financial">Finanziell</option><option value="production">Produktiv-Deployment</option><option value="destructive">Destruktiv</option>
+            </select>
+            <label for="task-project">Projekt (optional)</label><select id="task-project"><option value="">Ohne Projekt</option></select>
+            <button class="refresh-button" type="submit">Aufgabe planen</button><p class="form-message" id="task-message" aria-live="polite"></p>
+          </form>
+        </div>
+        <p class="notice">Geschützte Aktionen werden nur geplant und benötigen eine separate Freigabe. Das Freigeben startet keine Zahlung, Nachricht, Beschaffung, Veröffentlichung oder Löschung.</p>
+      </section>
+
+      <section class="section" aria-labelledby="metrics-title">
+        <div class="section-heading"><div><p class="eyebrow">LIVE-KENNZAHLEN</p><h2 id="metrics-title">Portfolio auf einen Blick</h2></div><span class="updated" id="last-updated">Noch nicht aktualisiert</span></div>
+        <div class="metrics">
+          <article class="metric-card"><span class="metric-icon">▦</span><p>Unternehmen</p><strong id="business-count">—</strong><small>Registrierte Einheiten</small></article>
+          <article class="metric-card"><span class="metric-icon">⌘</span><p>Projekte</p><strong id="project-count">—</strong><small>Portfolio-Projekte</small></article>
+          <article class="metric-card"><span class="metric-icon">☷</span><p>Aufgaben</p><strong id="task-count">—</strong><small>Gespeicherte Aufgaben</small></article>
+          <article class="metric-card approval-card"><span class="metric-icon">✓</span><p>Offene Freigaben</p><strong id="approval-count">—</strong><small>Warten auf Entscheidung</small></article>
+        </div>
+      </section>
+
+      <section class="section split" id="agents">
+        <div class="panel agents-panel">
+          <div class="section-heading"><div><p class="eyebrow">SPEZIALISIERTE ROLLEN</p><h2>Agenten-Team</h2></div><span class="count-pill">07 ROLLEN</span></div>
+          <div class="agent-grid" id="agent-list" aria-live="polite">
+            <div class="loading">Agenten werden geladen …</div>
+          </div>
+        </div>
+        <div class="panel status-panel">
+          <p class="eyebrow">SYSTEMSTATUS</p><h2>Infrastruktur</h2>
+          <div class="status-row"><span>Datenbank</span><strong id="database-state">Wird geprüft</strong></div>
+          <div class="status-row"><span>Agenten-Registry</span><strong class="status-good">7 registriert</strong></div>
+          <div class="status-row"><span>Freigabeschutz</span><strong class="status-good">Aktiv</strong></div>
+          <div class="status-row"><span>Automatische Ausführung</span><strong class="status-muted">Deaktiviert</strong></div>
+          <div class="notice" id="database-notice">Ohne Datenbankverbindung werden keine Portfolio-Kennzahlen angezeigt. Es werden keine Beispieldaten erfunden.</div>
+        </div>
+      </section>
+
+      <section class="section lower-grid">
+        <article class="panel" id="business"><p class="eyebrow">PORTFOLIO</p><h2>Unternehmen</h2><div class="record-list" id="business-list"><p class="empty-state">Noch keine Daten geladen.</p></div></article>
+        <article class="panel" id="projects"><p class="eyebrow">UMSETZUNG</p><h2>Projekte</h2><div class="record-list" id="project-list"><p class="empty-state">Noch keine Daten geladen.</p></div></article>
+        <article class="panel" id="tasks"><p class="eyebrow">OPERATIVER BEREICH</p><h2>Aufgaben</h2><div class="record-list" id="task-list"><p class="empty-state">Noch keine Daten geladen.</p></div></article>
+        <article class="panel" id="approvals"><p class="eyebrow">SICHERHEIT</p><h2>Offene Freigaben</h2><div class="record-list" id="approval-list"><p class="empty-state">Noch keine Daten geladen.</p></div></article>
+      </section>
+      <footer>VENTURE OS <span>·</span> Approval-aware operating system <span>·</span> Phase 6</footer>
+    </main>
+  </div>
+</body>
+</html>
