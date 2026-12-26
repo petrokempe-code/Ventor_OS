@@ -143,3 +143,17 @@ Phase 7 database safety and runtime readiness integrated on `main`; live Neon ve
 - [ ] Review backup/restore and migration SQL before any separately authorized schema migration.
 
 **Phase 7 operational boundary:** No Neon credential was added to source control or GitHub Actions. No live database connection or migration was attempted. The default migration command is non-mutating; --apply is a database write and requires separate target-specific approval. No production deployment or external business action was performed.
+
+
+## Phase 9 — Login abuse protection
+
+- [x] Added bounded in-memory sliding-window rate limiting for failed owner login attempts.
+- [x] Default threshold is five failures per client address in fifteen minutes.
+- [x] Return HTTP 429 with `Retry-After` after the threshold; successful login resets the counter.
+- [x] Ignore client-supplied forwarding headers; use the TCP peer address as the rate-limit key.
+- [x] Bound tracked client keys and add deterministic unit and endpoint tests.
+- [x] Documented reverse-proxy and multi-instance limitations in `docs/specs/PHASE_9_LOGIN_RATE_LIMITING.md`.
+- [ ] Verify CI on the Phase 9 pull request.
+- [ ] Plan shared rate limiting, MFA, persistent sessions, and multi-user RBAC before any public deployment.
+
+**Phase 9 operational boundary:** The limiter is process-local and suitable only as a single-instance baseline. It does not make public deployment safe by itself. No deployment, database operation, credential change, or external action was performed.
