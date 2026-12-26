@@ -4,6 +4,7 @@ import { listAgents } from "../agents/registry.js";
 import { createPortfolioRepository } from "../repositories/portfolio-repository.js";
 import { createTaskRepository } from "../repositories/task-repository.js";
 import { createApprovalService } from "../services/approval-service.js";
+import { createLoginRateLimiter } from "../auth/login-rate-limiter.js";
 
 const publicAssets = new Map([
   ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
@@ -63,7 +64,7 @@ function sameOrigin(request) {
   }
 }
 
-export function createDashboardServer({ pool = null, sessions = null } = {}) {
+export function createDashboardServer({ pool = null, sessions = null, loginLimiter = createLoginRateLimiter() } = {}) {
   return createServer(async (request, response) => {
     const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
     const cookieHeader = request.headers.cookie ?? "";
@@ -81,13 +82,23 @@ export function createDashboardServer({ pool = null, sessions = null } = {}) {
         sendJson(response, 415, { error: "Content-Type must be application/json." });
         return;
       }
+      const clientKey = request.socket.remoteAddress ?? "unknown";
+      const rateLimit = loginLimiter.check(clientKey);
+      if (!rateLimit.allowed) {
+        sendJson(response, 429, { error: "Too many login attempts. Try again later." }, {
+          "retry-after": String(rateLimit.retryAfterSeconds)
+        });
+        return;
+      }
       try {
         const body = await readJsonBody(request);
         const token = sessions.authenticate(body.username, body.password);
         if (!token) {
+          loginLimiter.recordFailure(clientKey);
           sendJson(response, 401, { error: "Invalid username or password." });
           return;
         }
+        loginLimiter.reset(clientKey);
         sendJson(response, 200, { ok: true }, { "set-cookie": sessions.serializeCookie(token) });
       } catch (error) {
         sendJson(response, error.statusCode ?? 400, { error: error.statusCode === 413 ? "Request body too large." : "Invalid login request." });

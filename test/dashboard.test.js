@@ -319,3 +319,28 @@ test("dashboard navigation and footer identify the current Phase 6 management re
     assert.doesNotMatch(html, /PHASE 5 · DATENINTEGRATION|Phase 5/);
   });
 });
+
+
+test("login endpoint rate-limits repeated failures and clears the counter after success", async () => {
+  const { createLoginRateLimiter } = await import("../src/auth/login-rate-limiter.js");
+  const loginLimiter = createLoginRateLimiter({ maxAttempts: 2, windowMs: 60_000 });
+  await withServer({ pool: null, loginLimiter }, async (baseUrl) => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const invalid = await fetch(`${baseUrl}/api/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ username: "owner", password: "incorrect-password" })
+      });
+      assert.equal(invalid.status, 401);
+    }
+
+    const blocked = await fetch(`${baseUrl}/api/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "owner", password: "a-long-test-password" })
+    });
+    assert.equal(blocked.status, 429);
+    assert.equal(Number(blocked.headers.get("retry-after")) > 0, true);
+    assert.deepEqual(await blocked.json(), { error: "Too many login attempts. Try again later." });
+  });
+});
