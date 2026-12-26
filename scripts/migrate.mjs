@@ -1,7 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { createDatabasePool } from "../src/db/pool.js";
+import { getMigrationMode } from "../src/db/migration-mode.js";
 
+const mode = getMigrationMode(process.argv.slice(2));
 const migrationVersion = "001_initial_schema";
+
+if (mode === "dry-run") {
+  process.stdout.write(
+    `Dry run only. Migration ${migrationVersion} was not applied and no database connection was opened.\n`
+  );
+  process.stdout.write("To apply after reviewing the SQL and confirming a backup, run: npm run migrate -- --apply\n");
+  process.exit(0);
+}
+
 const migrationSql = await readFile(
   new URL("../migrations/001_initial_schema.sql", import.meta.url),
   "utf8"

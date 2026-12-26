@@ -6,7 +6,7 @@ Build an approval-aware operating system for coordinating a portfolio of indepen
 
 ## Current milestone
 
-Phase 8 migration and privilege readiness review on branch `feature/venture-os-phase-6-management-workflows`.
+Phase 7 database safety and runtime readiness integrated on `main`; live Neon verification remains pending.
 
 ## Phase 1 — Implemented
 
@@ -78,7 +78,7 @@ Phase 8 migration and privilege readiness review on branch `feature/venture-os-p
 5. Complete browser-level and deployment security verification.
 
 
-## Phase 6 — Management workflows implemented on feature branch; verification in progress
+## Phase 6 — Management workflows integrated into main
 
 - [x] Documented the management API contract in `docs/specs/PHASE_6_MANAGEMENT_WORKFLOWS.md`.
 - [x] Added authenticated owner identity accessor; actor identity is derived server-side.
@@ -97,7 +97,7 @@ Phase 8 migration and privilege readiness review on branch `feature/venture-os-p
 - [ ] Add end-to-end browser verification for form submission and approval decisions.
 - [ ] Complete live Neon connectivity and migration verification separately before using persistent workflows.
 
-**Operational boundary:** No live Neon database has been connected; no migration has been run; no external message, payment, purchase, deployment, destructive operation, or automatic task execution has been performed. The Phase 6 work remains on its feature branch and PR #2; it has not been merged to `main`.
+**Integration record:** Phase 6 was merged into the Phase 5 feature branch through PR #2; the combined Phase 5/6 work was then merged into `main` through PR #1 on 2026-12-26. No live Neon database has been connected; no migration has been run; no external message, payment, purchase, deployment, destructive operation, or automatic task execution has been performed.
 
 
 ## Phase 7 — Secure Neon connection preparation
@@ -125,3 +125,21 @@ Phase 8 migration and privilege readiness review on branch `feature/venture-os-p
 - [ ] Obtain explicit authorization for migration 001 against the named target.
 
 **Phase 8 boundary:** Static source review only. No database connection, SQL execution, role creation, grant, migration, or deployment was performed.
+
+
+## Phase 7 — Database safety and runtime readiness integrated on main
+
+- [x] Validate NODE_ENV, HOST, PORT, and configured PostgreSQL URL before server startup.
+- [x] Require DATABASE_URL in production and enable Secure session cookies.
+- [x] Keep the default server bind on 127.0.0.1.
+- [x] Make the default migration command a dry run that exits before opening a database connection.
+- [x] Require explicit --apply before migration code can connect and write.
+- [x] Reject unknown and contradictory migration flags.
+- [x] Add npm run db:verify for a read-only database identity query with sanitized output.
+- [x] Add tests for runtime configuration, migration mode, and database verification.
+- [x] Document operator and secret-handling requirements in docs/specs/PHASE_7_DATABASE_SAFETY.md.
+- [ ] Configure a rotated least-privilege Neon secret in a secure runtime secret store.
+- [ ] Perform a separately authorized read-only live connectivity check.
+- [ ] Review backup/restore and migration SQL before any separately authorized schema migration.
+
+**Phase 7 operational boundary:** No Neon credential was added to source control or GitHub Actions. No live database connection or migration was attempted. The default migration command is non-mutating; --apply is a database write and requires separate target-specific approval. No production deployment or external business action was performed.
