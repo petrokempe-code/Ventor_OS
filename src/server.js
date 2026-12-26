@@ -1,19 +1,19 @@
 import { createDashboardServer } from "./dashboard/server.js";
 import { createDatabasePool } from "./db/pool.js";
 import { createSessionManager } from "./auth/session-manager.js";
+import { getRuntimeConfig } from "./config/runtime-config.js";
 
-const port = Number.parseInt(process.env.PORT ?? "3000", 10);
-const host = process.env.HOST ?? "127.0.0.1";
+const config = getRuntimeConfig();
 const sessions = createSessionManager({
   username: process.env.DASHBOARD_USERNAME,
   password: process.env.DASHBOARD_PASSWORD,
-  secureCookies: process.env.NODE_ENV === "production"
+  secureCookies: config.secureCookies
 });
-const pool = process.env.DATABASE_URL ? createDatabasePool() : null;
+const pool = config.databaseConfigured ? createDatabasePool() : null;
 const server = createDashboardServer({ pool, sessions });
 
-server.listen(port, host, () => {
-  process.stdout.write(`VENTURE OS dashboard listening on http://${host}:${port}\n`);
+server.listen(config.port, config.host, () => {
+  process.stdout.write(`VENTURE OS dashboard listening on http://${config.host}:${config.port}\n`);
   if (!pool) {
     process.stdout.write("Database not configured; portfolio counts will be shown as unavailable.\n");
   }
