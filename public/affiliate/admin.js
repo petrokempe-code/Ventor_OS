@@ -29,6 +29,7 @@ async function refresh() {
     $("clicks").textContent = m.clicks.toLocaleString("de-DE");
     $("pending").textContent = m.pendingConversions.toLocaleString("de-DE");
     $("approved").textContent = m.approvedConversions.toLocaleString("de-DE");
+    $("conversion-rate").textContent = `${Number(m.conversionRatePercent || 0).toLocaleString("de-DE", { maximumFractionDigits: 2 })} %`;
     $("commission").textContent = money(m.approvedCommissionByCurrency);
     renderPrograms(data.programs);
     renderOffers(data.offers);
