@@ -1,0 +1,79 @@
+const $ = (id) => document.getElementById(id);
+const money = (value) => new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(Number(value || 0));
+const safeText = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+let latest = { programs: [], offers: [] };
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { credentials: "same-origin", ...options, headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) } });
+  const body = await response.json().catch(() => ({}));
+  if (response.status === 401) throw new Error("Bitte zuerst im VENTURE OS Command Center anmelden und danach diese Seite erneut öffnen.");
+  if (!response.ok) throw new Error(body.error || "Die Anfrage konnte nicht abgeschlossen werden.");
+  return body;
+}
+
+function renderPrograms(programs) {
+  $("program-list").innerHTML = programs.length ? programs.map((p) => `<article class="record-item"><div><strong>${safeText(p.name)}</strong><small>${safeText(p.category)} · ${safeText(p.country_code)} · ${safeText(p.commission_model || "Provision offen")}</small></div><span class="count-pill">${safeText(p.status)}</span></article>`).join("") : '<p class="empty-state">Noch keine Partnerprogramme erfasst.</p>';
+  $("o-program").innerHTML = '<option value="">Programm auswählen</option>' + programs.map((p) => `<option value="${safeText(p.id)}">${safeText(p.name)} (${safeText(p.status)})</option>`).join("");
+}
+
+function renderOffers(offers) {
+  $("offer-list").innerHTML = offers.length ? offers.map((o) => `<article class="record-item"><div><strong>${safeText(o.title)}</strong><small>${safeText(o.program_name)} · ${safeText(o.vertical)} · ${safeText(o.slug)}</small></div><span class="count-pill">${o.enabled ? "Aktiv" : o.published ? "Veröffentlicht" : "Inaktiv"}</span></article>`).join("") : '<p class="empty-state">Noch keine Angebote angelegt.</p>';
+}
+
+async function refresh() {
+  $("notice").textContent = "Partner- und Provisionsdaten werden geladen …";
+  try {
+    const data = await api("/api/affiliate/overview");
+    latest = data;
+    const m = data.metrics;
+    $("clicks").textContent = m.clicks.toLocaleString("de-DE");
+    $("pending").textContent = m.pendingConversions.toLocaleString("de-DE");
+    $("approved").textContent = m.approvedConversions.toLocaleString("de-DE");
+    $("commission").textContent = money(m.approvedCommission);
+    renderPrograms(data.programs);
+    renderOffers(data.offers);
+    $("updated").textContent = "Aktualisiert: " + new Date().toLocaleString("de-DE");
+    $("notice").textContent = data.databaseConfigured ? "Live-Daten aus der Datenbank. Bestätigte Provisionen sind von offenen und abgelehnten Conversions getrennt." : "Datenbank nicht verbunden. Es werden keine Beispielumsätze angezeigt.";
+  } catch (error) {
+    $("notice").textContent = error.message;
+  }
+}
+
+$("reload").addEventListener("click", refresh);
+$("program-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const amount = $("p-amount").value;
+  const payload = {
+    name: $("p-name").value.trim(),
+    category: $("p-category").value,
+    applicationUrl: $("p-application").value.trim() || null,
+    termsUrl: $("p-terms").value.trim() || null,
+    commissionModel: $("p-model").value || null,
+    commissionAmount: amount === "" ? null : Number(amount),
+    commissionCurrency: $("p-currency").value,
+    commissionNotes: $("p-notes").value.trim()
+  };
+  try {
+    await api("/api/affiliate/programs", { method: "POST", body: JSON.stringify(payload) });
+    $("program-message").textContent = "Partnerprogramm gespeichert (Status: pending).";
+    event.target.reset();
+    await refresh();
+  } catch (error) { $("program-message").textContent = error.message; }
+});
+$("offer-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const payload = {
+    programId: $("o-program").value,
+    title: $("o-title").value.trim(),
+    slug: $("o-slug").value.trim(),
+    vertical: $("o-vertical").value,
+    destinationUrl: $("o-url").value.trim() || null
+  };
+  try {
+    await api("/api/affiliate/offers", { method: "POST", body: JSON.stringify(payload) });
+    $("offer-message").textContent = "Angebot gespeichert und bleibt inaktiv, bis es geprüft und freigegeben wird.";
+    event.target.reset();
+    await refresh();
+  } catch (error) { $("offer-message").textContent = error.message; }
+});
+refresh();
