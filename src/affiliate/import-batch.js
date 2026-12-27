@@ -69,7 +69,7 @@ export async function importAffiliateBatch({
       || typeof row.amount !== "string" || !/^\d{1,10}\.\d{2}$/.test(row.amount)
       || !/^[A-Z]{3}$/.test(row.currency)
       || typeof row.occurredAt !== "string"
-      || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(row.occurredAt)
+      || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(row.occurredAt)
       || !Number.isFinite(Date.parse(row.occurredAt))
       || (row.offerId != null && !UUID.test(row.offerId))) {
       throw new TypeError(`rows[${index}] is not a normalized valid conversion`);
