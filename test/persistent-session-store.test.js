@@ -76,10 +76,10 @@ test("revoke and revokeAll invalidate one or all active sessions", async () => {
   assert.equal(calls[1].params[0], userId);
 });
 
-test("session store validates its PostgreSQL pool, user ids and TTL configuration", () => {
+test("session store validates its PostgreSQL pool, user ids and TTL configuration", async () => {
   assert.throws(() => createPersistentSessionStore(), /pool/);
   assert.throws(() => createPersistentSessionStore({ pool: { query() {} }, idleTtlMs: 500 }), /idleTtlMs/);
   assert.throws(() => createPersistentSessionStore({ pool: { query() {} }, idleTtlMs: 60_000, absoluteTtlMs: 30_000 }), /cannot exceed/);
   const store = createPersistentSessionStore({ pool: { async query() { return { rowCount: 1, rows: [{ id: "x" }] }; } } });
-  assert.rejects(store.create({ userId: "invalid" }), /userId/);
+  await assert.rejects(store.create({ userId: "invalid" }), /userId/);
 });
