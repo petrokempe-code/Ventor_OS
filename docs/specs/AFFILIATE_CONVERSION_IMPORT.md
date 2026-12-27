@@ -1,7 +1,7 @@
 # Affiliate Conversion Import — Implementation Contract
 
 **Module:** VENTURE OS / Affiliate Savings Engine  
-**Status:** Draft implementation contract; preview validator implemented, write importer and partner adapters pending  
+**Status:** Draft implementation contract; preview validator and isolated transactional import service implemented; partner adapters and route integration pending  
 **Date:** 2026-12-27
 
 ## 1. Purpose
@@ -44,12 +44,13 @@ The database uniqueness key `(program_id, external_conversion_ref)` is the inten
 
 - First import inserts the partner event.
 - Re-importing the same event must not create a duplicate.
-- A later partner status may update an earlier status (for example, pending → approved or pending → rejected), subject to explicit transition rules.
-- A terminal state must not silently revert to pending.
-- A cancellation/reversal after approval must be retained as a distinct auditable state transition; the append-only event ledger is required before production reconciliation.
-- Currency and commission corrections must be traceable to the source report and batch.
+- A later partner status may update an earlier status under the importer policy: pending → pending/approved/rejected/cancelled; approved → cancelled; rejected and cancelled are terminal.
+- A terminal state must not silently revert to pending or another state.
+- A cancellation/reversal after approval is retained as a distinct auditable state transition.
+- Changes to amount, currency, offer, or occurrence time are accepted only while the prior state is pending; a change to an approved record is quarantined unless it is the approved → cancelled transition. Every accepted change records previous and new values in the append-only event ledger.
+- Program-level row locking serializes imports for the same programme; the unique `(program_id, external_conversion_ref)` constraint remains the final idempotency guard.
 
-Until the write importer, transaction handling, and event ledger are implemented and tested, no conversion records may be inserted or updated.
+The persistence service is implemented as an isolated module and tested with a fake PostgreSQL client. It is not yet exposed by an API route. Do not enable live imports until real-database integration tests, partner-specific adapters, preview-to-commit binding, and the remaining release gates are complete.
 
 ## 5. Batch processing requirements
 
@@ -58,7 +59,7 @@ The future importer must:
 2. validate the whole file before writing any rows;
 3. reject oversized files, too many rows, invalid encodings, unknown programmes, unknown offers, duplicate IDs with conflicting values, and invalid dates;
 4. generate a batch reference server-side and persist source filename (sanitized), source checksum, adapter/version, import timestamp, and row-level outcome;
-5. use a database transaction for all-or-nothing batch writes;
+5. use a database transaction for all-or-nothing batch writes, serialize programme imports, and apply the documented status-transition policy;
 6. return inserted, updated, duplicate, quarantined, and rejected counts without exposing raw partner data;
 7. never enable or publish offers as a side effect.
 
