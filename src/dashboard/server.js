@@ -162,8 +162,14 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
               (SELECT COUNT(*)::int FROM affiliate_click_events) AS clicks,
               (SELECT COUNT(*)::int FROM affiliate_conversions WHERE status = 'pending') AS pending_conversions,
               (SELECT COUNT(*)::int FROM affiliate_conversions WHERE status = 'approved') AS approved_conversions,
-              (SELECT COUNT(*)::int FROM affiliate_conversions WHERE status IN ('rejected', 'cancelled')) AS rejected_conversions,
-              (SELECT COALESCE(SUM(commission_amount), 0)::numeric(12,2) FROM affiliate_conversions WHERE status = 'approved') AS approved_commission
+              (SELECT COUNT(*)::int FROM affiliate_conversions WHERE status IN ('rejected', 'cancelled')) AS rejected_conversions
+          `),
+          pool.query(`
+            SELECT commission_currency AS currency, COALESCE(SUM(commission_amount), 0)::numeric(12,2) AS amount
+            FROM affiliate_conversions
+            WHERE status = 'approved'
+            GROUP BY commission_currency
+            ORDER BY commission_currency
           `)
         ]);
         const row = metrics.rows[0] ?? {};
@@ -176,7 +182,10 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             pendingConversions: Number(row.pending_conversions ?? 0),
             approvedConversions: Number(row.approved_conversions ?? 0),
             rejectedConversions: Number(row.rejected_conversions ?? 0),
-            approvedCommission: Number(row.approved_commission ?? 0)
+            approvedCommissionByCurrency: metrics[3].rows.map((entry) => ({
+              currency: entry.currency,
+              amount: Number(entry.amount ?? 0)
+            }))
           }
         });
       } catch {
