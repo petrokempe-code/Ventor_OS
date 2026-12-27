@@ -395,7 +395,8 @@ test("affiliate revenue overview returns empty, explicit state without a databas
         pendingConversions: 0,
         approvedConversions: 0,
         rejectedConversions: 0,
-        approvedCommissionByCurrency: []
+        approvedCommissionByCurrency: [],
+        conversionRatePercent: 0
       }
     });
   });
@@ -429,7 +430,8 @@ test("affiliate revenue overview aggregates only approved commissions and keeps 
       pendingConversions: 2,
       approvedConversions: 3,
       rejectedConversions: 1,
-      approvedCommissionByCurrency: [{ currency: "EUR", amount: 40 }, { currency: "USD", amount: 12 }]
+      approvedCommissionByCurrency: [{ currency: "EUR", amount: 40 }, { currency: "USD", amount: 12 }],
+      conversionRatePercent: 7.14
     });
     assert.equal(calls.length, 4);
     assert.match(calls[2], /status = 'approved'/);
@@ -637,5 +639,17 @@ test("affiliate offers client is served and the public landing page includes its
     const html = await page.text();
     assert.match(html, /data-affiliate-offers/);
     assert.match(html, /affiliate-offers\.js/);
+  });
+});
+
+
+test("affiliate revenue admin displays the conversion rate metric", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const page = await fetch(`${baseUrl}/affiliate/admin`);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /Freigegebene Conversion-Rate/);
+    const script = await fetch(`${baseUrl}/affiliate-admin.js`);
+    assert.match(await script.text(), /conversionRatePercent/);
   });
 });
