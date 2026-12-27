@@ -131,3 +131,12 @@ test("affiliate batch refuses unapproved partner programs", async () => {
   await assert.rejects(importAffiliateBatch({ pool, ...metadata, rows: [row()] }), /not approved/);
   assert.ok(pool.calls.some((call) => call.sql === "ROLLBACK"));
 });
+
+test("affiliate batch rejects unknown preview statuses before opening a database connection", async () => {
+  const pool = makePool();
+  await assert.rejects(
+    importAffiliateBatch({ pool, ...metadata, rows: [{ ...row(), status: "untrusted-status" }] }),
+    /unsupported preview status/
+  );
+  assert.equal(pool.calls.length, 0);
+});
