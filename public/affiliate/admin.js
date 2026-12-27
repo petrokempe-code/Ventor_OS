@@ -14,6 +14,7 @@ async function api(path, options = {}) {
 function renderPrograms(programs) {
   $("program-list").innerHTML = programs.length ? programs.map((p) => `<article class="record-item"><div><strong>${safeText(p.name)}</strong><small>${safeText(p.category)} · ${safeText(p.country_code)} · ${safeText(p.commission_model || "Provision offen")}</small></div><span class="count-pill">${safeText(p.status)}</span></article>`).join("") : '<p class="empty-state">Noch keine Partnerprogramme erfasst.</p>';
   $("o-program").innerHTML = '<option value="">Programm auswählen</option>' + programs.map((p) => `<option value="${safeText(p.id)}">${safeText(p.name)} (${safeText(p.status)})</option>`).join("");
+  $("i-program").innerHTML = '<option value="">Programm auswählen</option>' + programs.map((p) => `<option value="${safeText(p.id)}">${safeText(p.name)} (${safeText(p.status)})</option>`).join("");
 }
 
 function renderOffers(offers) {
@@ -78,3 +79,24 @@ $("offer-form").addEventListener("submit", async (event) => {
   } catch (error) { $("offer-message").textContent = error.message; }
 });
 refresh();
+
+
+$("import-preview-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("import-message").textContent = "Vorschau wird geprüft …";
+  $("import-result").textContent = "";
+  try {
+    const rows = JSON.parse($("i-rows").value);
+    if (!Array.isArray(rows)) throw new Error("Das JSON muss ein Array von Conversion-Zeilen sein.");
+    const preview = await api("/api/affiliate/import/preview", {
+      method: "POST",
+      body: JSON.stringify({ programId: $("i-program").value, rows })
+    });
+    $("import-result").textContent = JSON.stringify(preview, null, 2);
+    $("import-message").textContent = "Vorschau abgeschlossen. Es wurden keine Datensätze gespeichert.";
+  } catch (error) {
+    $("import-message").textContent = error instanceof SyntaxError
+      ? "Ungültiges JSON. Bitte Syntax prüfen."
+      : error.message;
+  }
+});
