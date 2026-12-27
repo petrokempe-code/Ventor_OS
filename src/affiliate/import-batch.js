@@ -5,7 +5,7 @@ const CHECKSUM = /^[a-f0-9]{64}$/;
 
 function requireText(value, field, max = 160) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
-    throw new TypeError(\`\${field} must be a non-empty string of at most \${max} characters\`);
+    throw new TypeError(`${field} must be a non-empty string of at most ${max} characters`);
   }
   return value.trim();
 }
@@ -50,14 +50,14 @@ export async function importAffiliateBatch({
   const seenRowNumbers = new Set();
   const prepared = rows.map((item, index) => {
     if (!item || !Number.isInteger(item.rowNumber) || item.rowNumber < 1) {
-      throw new TypeError(\`rows[\${index}].rowNumber must be a positive integer\`);
+      throw new TypeError(`rows[${index}].rowNumber must be a positive integer`);
     }
     if (seenRowNumbers.has(item.rowNumber)) {
-      throw new TypeError(\`rows[\${index}].rowNumber must be unique\`);
+      throw new TypeError(`rows[${index}].rowNumber must be unique`);
     }
     seenRowNumbers.add(item.rowNumber);
     if (!["valid", "duplicate", "quarantined", "rejected"].includes(item.status)) {
-      throw new TypeError(\`rows[\${index}] has an unsupported preview status\`);
+      throw new TypeError(`rows[${index}] has an unsupported preview status`);
     }
     if (item.status !== "valid") return { rowNumber: item.rowNumber, status: item.status };
 
@@ -70,7 +70,7 @@ export async function importAffiliateBatch({
       || !/^[A-Z]{3}$/.test(row.currency)
       || typeof row.occurredAt !== "string" || !Number.isFinite(Date.parse(row.occurredAt))
       || (row.offerId != null && !UUID.test(row.offerId))) {
-      throw new TypeError(\`rows[\${index}] is not a normalized valid conversion\`);
+      throw new TypeError(`rows[${index}] is not a normalized valid conversion`);
     }
     return { rowNumber: item.rowNumber, status: "valid", normalized: row };
   });
@@ -122,7 +122,7 @@ export async function importAffiliateBatch({
         const conversion = inserted.rows[0];
         await client.query(
           "INSERT INTO affiliate_conversion_events (conversion_id, batch_id, row_number, event_key, previous_status, new_status, previous_amount, new_amount, previous_currency, new_currency, actor_id) VALUES ($1, $2, $3, $4, NULL, $5, NULL, $6, NULL, $7, $8)",
-          [conversion.id, batchId, item.rowNumber, \`\${batchId}:\${item.rowNumber}\`, row.status, row.amount, row.currency, metadata.actorId]
+          [conversion.id, batchId, item.rowNumber, `${batchId}:${item.rowNumber}`, row.status, row.amount, row.currency, metadata.actorId]
         );
         counts.inserted += 1;
         continue;
@@ -152,7 +152,7 @@ export async function importAffiliateBatch({
       );
       await client.query(
         "INSERT INTO affiliate_conversion_events (conversion_id, batch_id, row_number, event_key, previous_status, new_status, previous_amount, new_amount, previous_currency, new_currency, actor_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-        [current.id, batchId, item.rowNumber, \`\${batchId}:\${item.rowNumber}\`, current.status, row.status, current.commission_amount, row.amount, current.commission_currency, row.currency, metadata.actorId]
+        [current.id, batchId, item.rowNumber, `${batchId}:${item.rowNumber}`, current.status, row.status, current.commission_amount, row.amount, current.commission_currency, row.currency, metadata.actorId]
       );
       counts.updated += 1;
     }
