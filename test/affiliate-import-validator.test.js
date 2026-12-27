@@ -53,11 +53,11 @@ test("marks identical repeated external references as duplicates", () => {
   assert.equal(preview.rows[1].status, "duplicate");
 });
 
-test("quarantines conflicting rows with the same external reference", () => {
-  const preview = validateAffiliateImportRows([valid(), valid({ amount: "99.00" })], {
-    expectedProgramId: programId
-  });
-  assert.equal(preview.counts.quarantined, 2);
+test("quarantines every row in a conflicting external-reference group", () => {
+  const preview = validateAffiliateImportRows([
+    valid(), valid({ amount: "99.00" }), valid()
+  ], { expectedProgramId: programId });
+  assert.equal(preview.counts.quarantined, 3);
   assert.ok(preview.rows.every((row) => row.status === "quarantined"));
 });
 
