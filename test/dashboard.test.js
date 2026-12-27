@@ -344,3 +344,21 @@ test("login endpoint rate-limits repeated failures and clears the counter after 
     assert.deepEqual(await blocked.json(), { error: "Too many login attempts. Try again later." });
   });
 });
+
+
+test("affiliate savings microsite serves its HTML and stylesheet", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const page = await fetch(`${baseUrl}/sparen`);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get("content-type"), /text\/html/);
+    assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
+    const html = await page.text();
+    assert.match(html, /Laufende Kosten prüfen/);
+    assert.match(html, /Affiliate-Links/);
+
+    const stylesheet = await fetch(`${baseUrl}/affiliate.css`);
+    assert.equal(stylesheet.status, 200);
+    assert.match(stylesheet.headers.get("content-type"), /text\/css/);
+    assert.match(await stylesheet.text(), /\.hero/);
+  });
+});
