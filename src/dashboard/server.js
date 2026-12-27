@@ -13,6 +13,9 @@ const publicAssets = new Map([
 const dashboardHtmlUrl = new URL("../../public/index.html", import.meta.url);
 const affiliateAssets = new Map([
   ["/sparen", { url: new URL("../../public/affiliate/index.html", import.meta.url), type: "text/html; charset=utf-8" }],
+  ["/stromvergleich", { url: new URL("../../public/affiliate/strom.html", import.meta.url), type: "text/html; charset=utf-8" }],
+  ["/gasvergleich", { url: new URL("../../public/affiliate/gas.html", import.meta.url), type: "text/html; charset=utf-8" }],
+  ["/dsl-vergleich", { url: new URL("../../public/affiliate/dsl.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/affiliate.css", { url: new URL("../../public/affiliate/styles.css", import.meta.url), type: "text/css; charset=utf-8" }]
 ]);
 
