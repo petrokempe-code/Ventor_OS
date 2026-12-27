@@ -541,3 +541,59 @@ test("public savings calculator is served with its local script and no personal-
     assert.match(source, /newAnnualCost/);
   });
 });
+
+
+test("affiliate outbound redirect records a minimal click and only redirects to an approved live offer", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (/SELECT o\.id, o\.destination_url/i.test(sql)) {
+        return { rows: [{ id: "offer-1", destination_url: "https://partner.example/track" }] };
+      }
+      if (/INSERT INTO affiliate_click_events/i.test(sql)) return { rows: [] };
+      throw new Error("Unexpected query");
+    }
+  };
+
+  await withServer({ pool }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/go/strom-tarif?channel=organic_social&from=%2Fstromvergleich`, {
+      redirect: "manual"
+    });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), "https://partner.example/track");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(calls.length, 2);
+    assert.match(calls[0].sql, /p\.status = 'approved'/);
+    assert.match(calls[0].sql, /o\.enabled = true AND o\.published = true/);
+    assert.deepEqual(calls[0].params, ["strom-tarif"]);
+    assert.match(calls[1].sql, /offer_id, page_path, source_channel/);
+    assert.deepEqual(calls[1].params, ["offer-1", "/stromvergleich", "organic_social"]);
+    assert.equal(JSON.stringify(calls).includes("remoteAddress"), false);
+  });
+});
+
+test("affiliate outbound redirect rejects unknown, disabled, or unapproved offers without logging", async () => {
+  let insertCount = 0;
+  const pool = {
+    async query(sql) {
+      if (/SELECT o\.id, o\.destination_url/i.test(sql)) return { rows: [] };
+      if (/INSERT INTO affiliate_click_events/i.test(sql)) insertCount += 1;
+      throw new Error("Unexpected query");
+    }
+  };
+
+  await withServer({ pool }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/go/not-live`, { redirect: "manual" });
+    assert.equal(response.status, 404);
+    assert.equal(insertCount, 0);
+  });
+});
+
+test("affiliate outbound redirect is unavailable without a database", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/go/strom-tarif`, { redirect: "manual" });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: "Affiliate offers are temporarily unavailable." });
+  });
+});
