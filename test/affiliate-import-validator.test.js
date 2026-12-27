@@ -69,3 +69,13 @@ test("enforces row limit without truncating the supplied batch", () => {
   assert.equal(preview.counts.rejected, 2);
   assert.ok(preview.rows.every((row) => row.status === "rejected"));
 });
+
+
+test("rejects unexpected fields instead of silently accepting extra partner data", () => {
+  const preview = validateAffiliateImportRows([valid({ email: "customer@example.invalid" })], {
+    expectedProgramId: programId
+  });
+  assert.equal(preview.counts.rejected, 1);
+  assert.match(preview.rows[0].errors.join(" "), /unsupported fields/i);
+  assert.equal(preview.rows[0].normalized, undefined);
+});
