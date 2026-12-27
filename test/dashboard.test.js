@@ -568,7 +568,7 @@ test("affiliate outbound redirect records a minimal click and only redirects to 
     assert.match(calls[0].sql, /o\.enabled = true AND o\.published = true/);
     assert.deepEqual(calls[0].params, ["strom-tarif"]);
     assert.match(calls[1].sql, /offer_id, page_path, source_channel/);
-    assert.deepEqual(calls[1].params, ["offer-1", "/stromvergleich", "organic_social"]);
+    assert.deepEqual(calls[1].params, ["offer-1", "/", "organic_social"]);
     assert.equal(JSON.stringify(calls).includes("remoteAddress"), false);
   });
 });
