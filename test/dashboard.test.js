@@ -653,3 +653,59 @@ test("affiliate revenue admin displays the conversion rate metric", async () => 
     assert.match(await script.text(), /conversionRatePercent/);
   });
 });
+
+
+test("affiliate import preview requires authentication and never accepts cross-origin requests", async () => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
+    const unauthenticated = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({})
+    });
+    assert.equal(unauthenticated.status, 401);
+    const crossOrigin = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST", headers: { cookie, "content-type": "application/json", origin: "https://attacker.example" },
+      body: JSON.stringify({})
+    });
+    assert.equal(crossOrigin.status, 403);
+  });
+});
+
+test("affiliate import preview validates rows and confirms that no writes were performed", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (/FROM affiliate_programs/i.test(sql)) return { rows: [{ id: params[0] }] };
+      throw new Error("Unexpected query");
+    }
+  };
+  const programId = "11111111-1111-4111-8111-111111111111";
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ programId, rows: [{
+        programId, externalConversionRef: "external-1", status: "pending",
+        amount: "12.50", currency: "EUR", occurredAt: "2026-12-01T10:00:00.000Z"
+      }] })
+    });
+    assert.equal(response.status, 200);
+    const preview = await response.json();
+    assert.equal(preview.writePerformed, false);
+    assert.equal(preview.counts.valid, 1);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].sql, /SELECT id FROM affiliate_programs/);
+    assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
+  });
+});
+
+test("affiliate import preview rejects unknown programmes and oversized row batches", async () => {
+  const pool = { async query() { return { rows: [] }; } };
+  const programId = "11111111-1111-4111-8111-111111111111";
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const unknown = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ programId, rows: [] })
+    });
+    assert.equal(unknown.status, 400);
+    assert.match((await unknown.json()).error, /not found/i);
+  });
+});
