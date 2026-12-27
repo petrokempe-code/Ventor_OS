@@ -516,3 +516,26 @@ test("affiliate admin page is served and the dashboard links to it", async () =>
     assert.match(await dashboard.text(), /Affiliate-Einnahmen/);
   });
 });
+
+
+test("public savings calculator is served with its local script and no personal-data collection", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const page = await fetch(`${baseUrl}/kostenrechner`);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /Kostenrechner für Strom und Gas/);
+    assert.match(html, /name="annualConsumption"/);
+    assert.match(html, /name="currentUnitPrice"/);
+    assert.match(html, /name="newUnitPrice"/);
+    assert.match(html, //savings-calculator.js/);
+    assert.match(html, /noindex, nofollow/);
+    assert.doesNotMatch(html, /name="email"|name="phone"|name="address"/i);
+
+    const script = await fetch(`${baseUrl}/savings-calculator.js`);
+    assert.equal(script.status, 200);
+    const source = await script.text();
+    assert.match(source, /annualConsumption/);
+    assert.match(source, /currentAnnualCost/);
+    assert.match(source, /newAnnualCost/);
+  });
+});
