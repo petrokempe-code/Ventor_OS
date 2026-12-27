@@ -524,6 +524,8 @@ test("public savings calculator is served with its local script and no personal-
     assert.equal(page.status, 200);
     const html = await page.text();
     assert.match(html, /Kostenrechner für Strom und Gas/);
+    assert.match(html, /HÄUFIGE FRAGEN/);
+    assert.match(html, /Arbeitspreis und Grundpreis/);
     assert.match(html, /name="annualConsumption"/);
     assert.match(html, /name="currentUnitPrice"/);
     assert.match(html, /name="newUnitPrice"/);
