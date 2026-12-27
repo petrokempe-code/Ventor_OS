@@ -4,7 +4,8 @@ import { getMigrationMode } from "../src/db/migration-mode.js";
 
 const migrations = [
   { version: "001_initial_schema", file: "001_initial_schema.sql" },
-  { version: "003_affiliate_revenue", file: "003_affiliate_revenue.sql" }
+  { version: "003_affiliate_revenue", file: "003_affiliate_revenue.sql" },
+  { version: "004_affiliate_import_audit", file: "004_affiliate_import_audit.sql" }
 ];
 
 const mode = getMigrationMode(process.argv.slice(2));
