@@ -23,3 +23,9 @@
 .result-note{font-size:12px;color:var(--muted);margin:14px 0 0}
 .calculator-method{margin-top:0}
 @media(max-width:700px){.calculator-grid,.result-grid{grid-template-columns:1fr}.calculator-card{padding:18px}.calculator-section{padding:28px 0 55px}}
+
+.live-offers{padding:0 0 78px}
+.live-offer-card{min-height:250px}
+.live-offer-card .commercial-disclosure{font-size:11px;color:#667487;background:#f5f7fa;border-left:3px solid #d8f36a;padding:10px 12px;margin:12px 0}
+.live-offer-link{background:#102b48;color:#fff;text-align:center}
+.live-offer-link:hover{background:#1b4167;color:#fff}
