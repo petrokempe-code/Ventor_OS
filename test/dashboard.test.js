@@ -557,7 +557,7 @@ test("affiliate outbound redirect records a minimal click and only redirects to 
   };
 
   await withServer({ pool }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/go/strom-tarif?channel=organic_social&from=%2Fstromvergleich`, {
+    const response = await fetch(`${baseUrl}/go/strom-tarif?channel=organic_social&from=/stromvergleich`, {
       redirect: "manual"
     });
     assert.equal(response.status, 302);
