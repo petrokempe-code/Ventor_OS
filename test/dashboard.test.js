@@ -675,6 +675,7 @@ test("affiliate import preview validates rows and confirms that no writes were p
     async query(sql, params) {
       calls.push({ sql, params });
       if (/FROM affiliate_programs/i.test(sql)) return { rows: [{ id: params[0] }] };
+      if (/FROM affiliate_conversions/i.test(sql)) return { rows: [] };
       throw new Error("Unexpected query");
     }
   };
@@ -691,8 +692,10 @@ test("affiliate import preview validates rows and confirms that no writes were p
     const preview = await response.json();
     assert.equal(preview.writePerformed, false);
     assert.equal(preview.counts.valid, 1);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.match(calls[0].sql, /SELECT id FROM affiliate_programs/);
+    assert.match(calls[1].sql, /SELECT .* FROM affiliate_conversions/i);
+    assert.equal(preview.counts.duplicate, 0);
     assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
   });
 });
@@ -707,5 +710,40 @@ test("affiliate import preview rejects unknown programmes and oversized row batc
     });
     assert.equal(unknown.status, 400);
     assert.match((await unknown.json()).error, /not found/i);
+  });
+});
+
+
+test("affiliate import preview classifies existing partner conversions without writing", async () => {
+  const calls = [];
+  const programId = "11111111-1111-4111-8111-111111111111";
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (/FROM affiliate_programs/i.test(sql)) return { rows: [{ id: programId }] };
+      if (/FROM affiliate_conversions/i.test(sql)) return { rows: [
+        { external_conversion_ref: "already-same", status: "pending", commission_amount: "12.50", commission_currency: "EUR", offer_id: null, occurred_at: new Date("2026-12-01T10:00:00.000Z") },
+        { external_conversion_ref: "already-different", status: "approved", commission_amount: "9.00", commission_currency: "EUR", offer_id: null, occurred_at: new Date("2026-12-01T10:00:00.000Z") }
+      ] };
+      throw new Error("Unexpected query");
+    }
+  };
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ programId, rows: [
+        { programId, externalConversionRef: "already-same", status: "pending", amount: "12.50", currency: "EUR", occurredAt: "2026-12-01T10:00:00.000Z" },
+        { programId, externalConversionRef: "already-different", status: "pending", amount: "12.50", currency: "EUR", occurredAt: "2026-12-01T10:00:00.000Z" },
+        { programId, externalConversionRef: "new-event", status: "pending", amount: "2.00", currency: "EUR", occurredAt: "2026-12-02T10:00:00.000Z" }
+      ] })
+    });
+    assert.equal(response.status, 200);
+    const preview = await response.json();
+    assert.equal(preview.writePerformed, false);
+    assert.deepEqual(preview.counts, { total: 3, valid: 1, duplicate: 1, quarantined: 1, rejected: 0 });
+    assert.equal(preview.rows[0].status, "duplicate");
+    assert.equal(preview.rows[1].status, "quarantined");
+    assert.equal(preview.rows[2].status, "valid");
+    assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
   });
 });
