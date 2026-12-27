@@ -12,7 +12,7 @@ test("affiliate import audit migration defines batch and append-only conversion 
   assert.match(sql, /source_checksum char\(64\)/i);
   assert.match(sql, /previous_status text/i);
   assert.match(sql, /new_status text NOT NULL/i);
-  assert.match(sql, /FOREIGN KEY \(batch_id\) REFERENCES affiliate_import_batches/i);
+  assert.match(sql, /batch_id uuid NOT NULL REFERENCES affiliate_import_batches/i);
   assert.match(sql, /UNIQUE \(batch_id, row_number\)/i);
 });
 
