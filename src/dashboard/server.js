@@ -11,6 +11,10 @@ const publicAssets = new Map([
   ["/dashboard.js", { url: new URL("../../public/dashboard.js", import.meta.url), type: "text/javascript; charset=utf-8" }]
 ]);
 const dashboardHtmlUrl = new URL("../../public/index.html", import.meta.url);
+const affiliateAssets = new Map([
+  ["/sparen", { url: new URL("../../public/affiliate/index.html", import.meta.url), type: "text/html; charset=utf-8" }],
+  ["/affiliate.css", { url: new URL("../../public/affiliate/styles.css", import.meta.url), type: "text/css; charset=utf-8" }]
+]);
 
 function sendJson(response, status, payload, headers = {}) {
   response.writeHead(status, {
