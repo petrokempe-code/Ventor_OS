@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#10151d"><meta name="robots" content="noindex,nofollow"><title>Affiliate Revenue – VENTURE OS</title><link rel="stylesheet" href="/styles.css"><script src="/affiliate-admin.js" defer></script></head>
+<body>
+<main class="main" style="max-width:1180px;margin:auto;padding:32px 24px">
+  <header class="topbar" style="padding:0 0 24px">
+    <div><p class="eyebrow">VENTURE OS / REVENUE OPERATIONS</p><h1>Affiliate Einnahmen</h1><p>Partnerstatus, Angebote und bestätigte Provisionen – nur aus importierten Daten.</p></div>
+    <div class="top-actions"><a class="secondary-button" href="/">Zum Command Center</a><button class="refresh-button" id="reload" type="button">↻ Aktualisieren</button></div>
+  </header>
+  <div id="notice" class="notice" role="status" aria-live="polite">Daten werden geladen …</div>
+  <section class="section">
+    <div class="section-heading"><div><p class="eyebrow">VERIFIZIERTE PARTNERDATEN</p><h2>Provisionen im Überblick</h2></div><span class="updated" id="updated">Noch nicht aktualisiert</span></div>
+    <div class="metrics">
+      <article class="metric-card"><p>Affiliate-Klicks</p><strong id="clicks">—</strong><small>Erfasste ausgehende Klicks</small></article>
+      <article class="metric-card"><p>Offene Conversions</p><strong id="pending">—</strong><small>Warten auf Partnerprüfung</small></article>
+      <article class="metric-card"><p>Bestätigte Conversions</p><strong id="approved">—</strong><small>Vom Partner anerkannt</small></article>
+      <article class="metric-card"><p>Bestätigte Provision</p><strong id="commission">—</strong><small>Nur freigegebene Datensätze · Währung beachten</small></article>
+    </div>
+  </section>
+  <section class="section panel">
+    <div class="section-heading"><div><p class="eyebrow">PARTNER-PIPELINE</p><h2>Partnerprogramme</h2></div><span class="count-pill">KEINE AUTO-FREIGABE</span></div>
+    <form id="program-form" class="lower-grid">
+      <div class="management-form"><label for="p-name">Anbieter / Programm</label><input id="p-name" required maxlength="160" placeholder="z. B. Energie-Vergleichspartner"></div>
+      <div class="management-form"><label for="p-category">Kategorie</label><select id="p-category"><option value="energy">Energie</option><option value="broadband">Breitband</option><option value="mobile">Mobilfunk</option><option value="cashback">Cashback</option><option value="other">Sonstige</option></select></div>
+      <div class="management-form"><label for="p-application">Bewerbungslink (HTTPS)</label><input id="p-application" type="url" placeholder="https://…"></div>
+      <div class="management-form"><label for="p-terms">Konditionen (HTTPS)</label><input id="p-terms" type="url" placeholder="https://…"></div>
+      <div class="management-form"><label for="p-model">Provisionsmodell</label><select id="p-model"><option value="">Noch unbekannt</option><option value="lead">Lead</option><option value="sale">Sale</option><option value="click">Klick</option><option value="fixed">Festbetrag</option><option value="variable">Variabel</option></select></div>
+      <div class="management-form"><label for="p-amount">Beispiel-Provision (optional)</label><input id="p-amount" type="number" min="0" step="0.01" placeholder="Nur bestätigte Kondition"></div>
+      <div class="management-form"><label for="p-currency">Währung</label><select id="p-currency"><option value="EUR">EUR</option><option value="USD">USD</option><option value="GBP">GBP</option></select></div>
+      <div class="management-form"><label for="p-notes">Notizen</label><input id="p-notes" maxlength="1000" placeholder="Bedingungen / Freigabestatus"></div>
+      <div class="management-form"><button class="refresh-button" type="submit">Partnerprogramm speichern</button><p class="form-message" id="program-message" aria-live="polite"></p></div>
+    </form>
+    <div class="record-list" id="program-list"><p class="empty-state">Partnerprogramme werden geladen …</p></div>
+  </section>
+  <section class="section panel">
+    <div class="section-heading"><div><p class="eyebrow">KOMMERZIELLE PLATZIERUNGEN</p><h2>Angebote verwalten</h2></div><span class="count-pill">STANDARD: INAKTIV</span></div>
+    <form id="offer-form" class="lower-grid">
+      <div class="management-form"><label for="o-program">Partnerprogramm</label><select id="o-program" required><option value="">Programm auswählen</option></select></div>
+      <div class="management-form"><label for="o-title">Angebotstitel</label><input id="o-title" required maxlength="180"></div>
+      <div class="management-form"><label for="o-slug">Slug</label><input id="o-slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="120" placeholder="stromtarif-partner"></div>
+      <div class="management-form"><label for="o-vertical">Bereich</label><select id="o-vertical"><option value="strom">Strom</option><option value="gas">Gas</option><option value="dsl">DSL</option><option value="mobilfunk">Mobilfunk</option><option value="cashback">Cashback</option><option value="other">Sonstige</option></select></div>
+      <div class="management-form"><label for="o-url">Ziel-URL (HTTPS)</label><input id="o-url" type="url" placeholder="https://…"></div>
+      <div class="management-form"><button class="refresh-button" type="submit">Angebot speichern (inaktiv)</button><p class="form-message" id="offer-message" aria-live="polite"></p></div>
+    </form>
+    <div class="record-list" id="offer-list"><p class="empty-state">Angebote werden geladen …</p></div>
+  </section>
+  <footer>VENTURE OS · Affiliate Revenue Engine · Keine Provision wird als Umsatz ausgewiesen, bevor der Partner sie bestätigt hat.</footer>
+</main>
+</body></html>
