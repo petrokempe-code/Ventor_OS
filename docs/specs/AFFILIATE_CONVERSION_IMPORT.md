@@ -47,7 +47,7 @@ The database uniqueness key `(program_id, external_conversion_ref)` is the inten
 - A later partner status may update an earlier status under the importer policy: pending → pending/approved/rejected/cancelled; approved → cancelled; rejected and cancelled are terminal.
 - A terminal state must not silently revert to pending or another state.
 - A cancellation/reversal after approval is retained as a distinct auditable state transition.
-- Changes to amount, currency, offer, or occurrence time are accepted only while the prior state is pending; a change to an approved record is quarantined unless it is the approved → cancelled transition. Every accepted change records previous and new values in the append-only event ledger.
+- Changes to amount, currency, offer, or occurrence time are accepted only while the prior state is pending. An approved → cancelled transition may change only the status; if the cancellation row also changes commission values, offer, or occurrence time, quarantine it. Every accepted change records previous and new values in the append-only event ledger.
 - Program-level row locking serializes imports for the same programme; the unique `(program_id, external_conversion_ref)` constraint remains the final idempotency guard.
 
 The persistence service is implemented as an isolated module and tested with a fake PostgreSQL client. It is not yet exposed by an API route. Do not enable live imports until real-database integration tests, partner-specific adapters, preview-to-commit binding, and the remaining release gates are complete.
