@@ -10,17 +10,25 @@ function requireText(value, field, max = 160) {
   return value.trim();
 }
 
-function sameConversion(existing, row) {
-  return String(existing.status) === row.status
-    && Number(existing.commission_amount).toFixed(2) === row.amount
+function sameConversionValues(existing, row) {
+  return Number(existing.commission_amount).toFixed(2) === row.amount
     && String(existing.commission_currency).trim() === row.currency
     && (existing.offer_id ?? null) === (row.offerId ?? null)
     && (existing.occurred_at == null ? null : new Date(existing.occurred_at).toISOString()) === row.occurredAt;
 }
 
-function isAllowedTransition(previous, next) {
-  if (previous === "pending") return ["pending", "approved", "rejected", "cancelled"].includes(next);
-  if (previous === "approved") return next === "cancelled";
+function sameConversion(existing, row) {
+  return String(existing.status) === row.status && sameConversionValues(existing, row);
+}
+
+function isAllowedTransition(existing, row) {
+  if (existing.status === "pending") {
+    return ["pending", "approved", "rejected", "cancelled"].includes(row.status);
+  }
+  if (existing.status === "approved") {
+    // A cancellation reverses an approved event; it must not rewrite its economics.
+    return row.status === "cancelled" && sameConversionValues(existing, row);
+  }
   return false;
 }
 
@@ -143,7 +151,7 @@ export async function importAffiliateBatch({
         counts.duplicate += 1;
         continue;
       }
-      if (!isAllowedTransition(current.status, row.status)) {
+      if (!isAllowedTransition(current, row)) {
         counts.quarantined += 1;
         continue;
       }
