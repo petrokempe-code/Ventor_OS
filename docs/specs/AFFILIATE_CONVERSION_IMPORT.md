@@ -10,17 +10,17 @@ Import partner-reported conversion events into `affiliate_conversions` without f
 
 ## 2. Canonical record
 
-Each normalized row must contain:
+Each normalized row accepted by the current preview API must contain exactly the following allowlisted fields (no extra fields are accepted):
 
 | Field | Type | Rule |
 |---|---|---|
 | `programId` | UUID | Must reference an existing partner programme |
 | `externalConversionRef` | string | Required stable partner event ID; max 200 chars |
 | `status` | enum | `pending`, `approved`, `rejected`, `cancelled` |
-| `commissionAmount` | decimal | Finite, non-negative; decimal precision <= 2 |
-| `commissionCurrency` | string | ISO-like uppercase three-letter code |
+| `amount` | decimal | Finite, non-negative; decimal precision <= 2 |
+| `currency` | string | ISO-like uppercase three-letter code |
 | `offerId` | UUID/null | Must belong to the same programme when supplied |
-| `occurredAt` | ISO-8601/null | Partner event time, not import time |
+| `occurredAt` | ISO-8601 timestamp with timezone | Partner event time, not import time; required by the current preview validator |
 | `batchRef` | string | Generated import batch identifier |
 
 Never import names, email addresses, phone numbers, postal addresses, bank data, IP addresses, or raw user-agent values.
