@@ -228,10 +228,6 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       const actor = sessions.getAuthenticatedActor(cookieHeader);
       try {
         const body = await readJsonBody(request);
-        const portfolio = createPortfolioRepository({ pool });
-        const tasks = createTaskRepository({ pool });
-        const approvals = createApprovalService({ pool });
-
         if (pathname === "/api/affiliate/programs") {
           const categories = ["energy", "broadband", "mobile", "cashback", "other"];
           const models = ["lead", "sale", "click", "fixed", "variable"];
@@ -288,6 +284,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             sendJson(response, 400, { error: "Business name, slug or description is invalid." });
             return;
           }
+          const portfolio = createPortfolioRepository({ pool });
           const business = await portfolio.createBusiness({
             name: body.name.trim(), slug: body.slug, description: body.description ?? "", createdBy: actor
           });
@@ -302,6 +299,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             sendJson(response, 400, { error: "Project businessId, name or description is invalid." });
             return;
           }
+          const portfolio = createPortfolioRepository({ pool });
           const project = await portfolio.createProject({
             businessId: body.businessId, name: body.name.trim(), description: body.description ?? "", createdBy: actor
           });
@@ -318,6 +316,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             sendJson(response, 400, { error: "Task title, agentId, actionClass or projectId is invalid." });
             return;
           }
+          const tasks = createTaskRepository({ pool });
           const task = await tasks.createTask({
             title: body.title.trim(), agentId: body.agentId, actionClass: body.actionClass,
             projectId: body.projectId ?? null, createdBy: actor
@@ -334,6 +333,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             sendJson(response, 400, { error: "Approval decision or reason is invalid." });
             return;
           }
+          const approvals = createApprovalService({ pool });
           const approval = await approvals.decideApproval({
             approvalId: decisionMatch[1], decision: body.decision, decidedBy: actor, reason: body.reason ?? ""
           });
