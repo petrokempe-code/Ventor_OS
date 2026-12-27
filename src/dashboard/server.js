@@ -251,6 +251,26 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       return;
     }
 
+    const affiliateAsset = affiliateAssets.get(pathname);
+    if (affiliateAsset) {
+      try {
+        const body = await readFile(affiliateAsset.url);
+        if (affiliateAsset.type.startsWith("text/html")) {
+          sendHtml(response, body.toString("utf8"));
+        } else {
+          response.writeHead(200, {
+            "content-type": affiliateAsset.type,
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff"
+          });
+          response.end(body);
+        }
+      } catch {
+        sendJson(response, 500, { error: "Affiliate page asset could not be loaded." });
+      }
+      return;
+    }
+
     const asset = publicAssets.get(pathname);
     if (asset) {
       try {
