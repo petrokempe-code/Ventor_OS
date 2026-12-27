@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const money = (value) => new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(Number(value || 0));
+const money = (rows) => rows.length ? rows.map((row) => new Intl.NumberFormat("de-DE", { style: "currency", currency: row.currency }).format(Number(row.amount || 0))).join(" · ") : "0,00 €";
 const safeText = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 let latest = { programs: [], offers: [] };
 
@@ -29,7 +29,7 @@ async function refresh() {
     $("clicks").textContent = m.clicks.toLocaleString("de-DE");
     $("pending").textContent = m.pendingConversions.toLocaleString("de-DE");
     $("approved").textContent = m.approvedConversions.toLocaleString("de-DE");
-    $("commission").textContent = money(m.approvedCommission);
+    $("commission").textContent = money(m.approvedCommissionByCurrency);
     renderPrograms(data.programs);
     renderOffers(data.offers);
     $("updated").textContent = "Aktualisiert: " + new Date().toLocaleString("de-DE");
