@@ -527,7 +527,7 @@ test("public savings calculator is served with its local script and no personal-
     assert.match(html, /name="annualConsumption"/);
     assert.match(html, /name="currentUnitPrice"/);
     assert.match(html, /name="newUnitPrice"/);
-    assert.match(html, //savings-calculator.js/);
+    assert.ok(html.includes("/savings-calculator.js"));
     assert.match(html, /noindex, nofollow/);
     assert.doesNotMatch(html, /name="email"|name="phone"|name="address"/i);
 
