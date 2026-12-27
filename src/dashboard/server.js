@@ -149,7 +149,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
           databaseConfigured: false,
           programs: [],
           offers: [],
-          metrics: { clicks: 0, pendingConversions: 0, approvedConversions: 0, rejectedConversions: 0, approvedCommission: 0 }
+          metrics: { clicks: 0, pendingConversions: 0, approvedConversions: 0, rejectedConversions: 0, approvedCommissionByCurrency: [] }
         });
         return;
       }
