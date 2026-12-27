@@ -54,18 +54,27 @@ export function validateAffiliateImportRows(rows, { expectedProgramId, maxRows =
   for (const result of results) {
     if (result.status !== "valid") continue;
     const key = result.normalized.externalConversionRef;
-    const prior = byReference.get(key);
-    if (!prior) { byReference.set(key, result); continue; }
-    if (JSON.stringify(prior.normalized) === JSON.stringify(result.normalized)) {
-      result.status = "duplicate";
-      result.errors = ["duplicate externalConversionRef within this batch"];
+    const group = byReference.get(key) ?? [];
+    group.push(result);
+    byReference.set(key, group);
+  }
+  for (const group of byReference.values()) {
+    if (group.length < 2) continue;
+    const firstPayload = JSON.stringify(group[0].normalized);
+    const allIdentical = group.every((result) => JSON.stringify(result.normalized) === firstPayload);
+    if (allIdentical) {
+      for (const duplicate of group.slice(1)) {
+        duplicate.status = "duplicate";
+        duplicate.errors = ["duplicate externalConversionRef within this batch"];
+      }
     } else {
-      prior.status = "quarantined";
-      prior.errors = ["conflicting rows share the same externalConversionRef"];
-      result.status = "quarantined";
-      result.errors = ["conflicting rows share the same externalConversionRef"];
+      for (const conflicting of group) {
+        conflicting.status = "quarantined";
+        conflicting.errors = ["conflicting rows share the same externalConversionRef"];
+      }
     }
   }
+
   const counts = { total: results.length, valid: 0, duplicate: 0, quarantined: 0, rejected: 0 };
   for (const result of results) counts[result.status] += 1;
   return { writePerformed: false, counts, rows: results };
