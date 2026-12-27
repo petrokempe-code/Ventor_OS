@@ -694,7 +694,7 @@ test("affiliate import preview validates rows and confirms that no writes were p
     assert.equal(preview.counts.valid, 1);
     assert.equal(calls.length, 2);
     assert.match(calls[0].sql, /SELECT id FROM affiliate_programs/);
-    assert.match(calls[1].sql, /SELECT .* FROM affiliate_conversions/i);
+    assert.match(calls[1].sql, /SELECT[\s\S]*FROM affiliate_conversions/i);
     assert.equal(preview.counts.duplicate, 0);
     assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
   });
