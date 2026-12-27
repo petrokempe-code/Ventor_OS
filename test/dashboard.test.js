@@ -359,6 +359,17 @@ test("affiliate savings microsite serves its HTML and stylesheet", async () => {
     const stylesheet = await fetch(`${baseUrl}/affiliate.css`);
     assert.equal(stylesheet.status, 200);
     assert.match(stylesheet.headers.get("content-type"), /text\/css/);
-    assert.match(await stylesheet.text(), /\.hero/);
+    assert.match(await stylesheet.text(), /\\.hero/);
+
+    for (const [path, heading] of [
+      ["/stromvergleich", /Stromtarife verstehen/],
+      ["/gasvergleich", /Gastarife prüfen/],
+      ["/dsl-vergleich", /Internetverträge vergleichen/]
+    ]) {
+      const guide = await fetch(`${baseUrl}${path}`);
+      assert.equal(guide.status, 200, path);
+      assert.match(guide.headers.get("content-type"), /text\\/html/, path);
+      assert.match(await guide.text(), heading, path);
+    }
   });
 });
