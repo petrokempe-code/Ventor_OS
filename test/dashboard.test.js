@@ -373,3 +373,146 @@ test("affiliate savings microsite serves its HTML and stylesheet", async () => {
     }
   });
 });
+
+
+test("affiliate revenue overview requires authentication", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/overview`);
+    assert.equal(response.status, 401);
+  });
+});
+
+test("affiliate revenue overview returns empty, explicit state without a database", async () => {
+  await withServer({ pool: null }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/overview`, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      databaseConfigured: false,
+      programs: [],
+      offers: [],
+      metrics: {
+        clicks: 0,
+        pendingConversions: 0,
+        approvedConversions: 0,
+        rejectedConversions: 0,
+        approvedCommissionByCurrency: []
+      }
+    });
+  });
+});
+
+test("affiliate revenue overview aggregates only approved commissions and keeps currencies separate", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql) {
+      calls.push(sql);
+      if (/FROM affiliate_programs/i.test(sql)) return { rows: [{ id: "p1", name: "Partner", status: "approved" }] };
+      if (/FROM affiliate_offers/i.test(sql)) return { rows: [{ id: "o1", title: "Stromangebot", enabled: false }] };
+      if (/SELECT\s+\(SELECT COUNT\(\*\)::int FROM affiliate_click_events/i.test(sql)) {
+        return { rows: [{ clicks: 42, pending_conversions: 2, approved_conversions: 3, rejected_conversions: 1 }] };
+      }
+      if (/GROUP BY commission_currency/i.test(sql)) {
+        return { rows: [{ currency: "EUR", amount: "40.00" }, { currency: "USD", amount: "12.00" }] };
+      }
+      throw new Error("Unexpected affiliate query");
+    }
+  };
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/overview`, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.databaseConfigured, true);
+    assert.equal(data.programs[0].name, "Partner");
+    assert.equal(data.offers[0].title, "Stromangebot");
+    assert.deepEqual(data.metrics, {
+      clicks: 42,
+      pendingConversions: 2,
+      approvedConversions: 3,
+      rejectedConversions: 1,
+      approvedCommissionByCurrency: [{ currency: "EUR", amount: 40 }, { currency: "USD", amount: 12 }]
+    });
+    assert.equal(calls.length, 4);
+    assert.match(calls[2], /status = 'approved'/);
+    assert.match(calls[3], /GROUP BY commission_currency/);
+  });
+});
+
+test("affiliate reporting hides database error details", async () => {
+  const pool = { async query() { throw new Error("private-db.example password=secret"); } };
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/overview`, { headers: { cookie } });
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.deepEqual(body, { error: "Affiliate reporting data is temporarily unavailable." });
+    assert.equal(JSON.stringify(body).includes("secret"), false);
+  });
+});
+
+test("affiliate partner programme creation validates input and defaults to pending", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      return { rows: [{ id: "p1", name: params[0], category: params[1], country_code: "DE", status: "pending" }] };
+    }
+  };
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/programs`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ name: "Partner One", category: "energy", applicationUrl: "https://partner.example/apply", commissionModel: "lead", commissionAmount: 20, commissionCurrency: "EUR" })
+    });
+    assert.equal(response.status, 201);
+    const data = await response.json();
+    assert.equal(data.program.status, "pending");
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].sql, /INSERT INTO affiliate_programs/);
+    assert.equal(calls[0].params[0], "Partner One");
+  });
+});
+
+test("affiliate partner programme creation rejects non-HTTPS URLs", async () => {
+  await withServer({ pool: { async query() { throw new Error("must not query"); } } }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/programs`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ name: "Bad Partner", category: "energy", applicationUrl: "javascript:alert(1)" })
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "Affiliate programme fields are invalid." });
+  });
+});
+
+test("affiliate offers are created disabled and unpublished by default", async () => {
+  const pool = {
+    async query(sql, params) {
+      assert.match(sql, /INSERT INTO affiliate_offers/);
+      assert.equal(params[0], "00000000-0000-4000-8000-000000000001");
+      return { rows: [{ id: "o1", slug: params[1], title: params[2], published: false, enabled: false }] };
+    }
+  };
+  await withServer({ pool }, async (baseUrl, cookie) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/offers`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ programId: "00000000-0000-4000-8000-000000000001", slug: "strom-angebot", title: "Strom-Angebot", vertical: "strom", destinationUrl: "https://partner.example/offer" })
+    });
+    assert.equal(response.status, 201);
+    const data = await response.json();
+    assert.equal(data.offer.published, false);
+    assert.equal(data.offer.enabled, false);
+  });
+});
+
+test("affiliate admin page is served and the dashboard links to it", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const admin = await fetch(`${baseUrl}/affiliate-admin`);
+    assert.equal(admin.status, 200);
+    assert.match(await admin.text(), /Affiliate Einnahmen/);
+    const script = await fetch(`${baseUrl}/affiliate-admin.js`);
+    assert.equal(script.status, 200);
+    assert.match(await script.text(), /api\/affiliate\/overview/);
+    const dashboard = await fetch(baseUrl);
+    assert.match(await dashboard.text(), /Affiliate-Einnahmen/);
+  });
+});
