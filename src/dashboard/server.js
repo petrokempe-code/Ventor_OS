@@ -196,6 +196,29 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       return;
     }
 
+    if (pathname === "/api/affiliate/offers/public" && request.method === "GET") {
+      if (!pool) {
+        sendJson(response, 200, { offers: [] });
+        return;
+      }
+      try {
+        const result = await pool.query(
+          `SELECT o.slug, o.title, o.vertical, o.disclosure_text
+           FROM affiliate_offers o
+           JOIN affiliate_programs p ON p.id = o.program_id
+           WHERE o.enabled = true AND o.published = true AND p.status = 'approved'
+           ORDER BY o.vertical, o.title
+           LIMIT 50`
+        );
+        sendJson(response, 200, { offers: result.rows }, {
+          "cache-control": "public, max-age=60, stale-while-revalidate=120"
+        });
+      } catch {
+        sendJson(response, 503, { error: "Affiliate offers are temporarily unavailable." });
+      }
+      return;
+    }
+
     if (pathname === "/api/session" && request.method === "GET") {
       sendJson(response, 200, { authenticated: Boolean(sessions?.isAuthenticated(cookieHeader)) });
       return;
