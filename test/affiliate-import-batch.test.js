@@ -212,3 +212,20 @@ test("affiliate batch requires an explicit timezone on normalized occurrence tim
   );
   assert.equal(pool.calls.length, 0);
 });
+
+
+test("affiliate batch quarantines an approved cancellation that also changes commission values", async () => {
+  const existing = [{
+    id: 55, external_conversion_ref: "conversion-1", status: "approved",
+    commission_amount: "12.50", commission_currency: "EUR", offer_id: OFFER,
+    occurred_at: "2026-12-01T10:00:00.000Z"
+  }];
+  const pool = makePool({ existing });
+  const cancelled = row("conversion-1", "99.00");
+  cancelled.normalized.status = "cancelled";
+  const result = await importAffiliateBatch({ pool, ...metadata, rows: [cancelled] });
+
+  assert.equal(result.counts.quarantined, 1);
+  assert.equal(result.counts.updated, 0);
+  assert.equal(pool.calls.some((call) => call.sql.startsWith("UPDATE affiliate_conversions")), false);
+});
