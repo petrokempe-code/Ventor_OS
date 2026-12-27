@@ -9,7 +9,8 @@ import { createLoginRateLimiter } from "../auth/login-rate-limiter.js";
 const publicAssets = new Map([
   ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
   ["/dashboard.js", { url: new URL("../../public/dashboard.js", import.meta.url), type: "text/javascript; charset=utf-8" }],
-  ["/affiliate-admin.js", { url: new URL("../../public/affiliate/admin.js", import.meta.url), type: "text/javascript; charset=utf-8" }]
+  ["/affiliate-admin.js", { url: new URL("../../public/affiliate/admin.js", import.meta.url), type: "text/javascript; charset=utf-8" }],
+  ["/savings-calculator.js", { url: new URL("../../public/affiliate/savings-calculator.js", import.meta.url), type: "text/javascript; charset=utf-8" }]
 ]);
 const dashboardHtmlUrl = new URL("../../public/index.html", import.meta.url);
 const affiliateAdminHtmlUrl = new URL("../../public/affiliate/admin.html", import.meta.url);
@@ -18,6 +19,7 @@ const affiliateAssets = new Map([
   ["/stromvergleich", { url: new URL("../../public/affiliate/strom.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/gasvergleich", { url: new URL("../../public/affiliate/gas.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/dsl-vergleich", { url: new URL("../../public/affiliate/dsl.html", import.meta.url), type: "text/html; charset=utf-8" }],
+  ["/kostenrechner", { url: new URL("../../public/affiliate/kostenrechner.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/affiliate.css", { url: new URL("../../public/affiliate/styles.css", import.meta.url), type: "text/css; charset=utf-8" }]
 ]);
 
