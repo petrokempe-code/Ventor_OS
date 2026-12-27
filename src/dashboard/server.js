@@ -8,9 +8,11 @@ import { createLoginRateLimiter } from "../auth/login-rate-limiter.js";
 
 const publicAssets = new Map([
   ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
-  ["/dashboard.js", { url: new URL("../../public/dashboard.js", import.meta.url), type: "text/javascript; charset=utf-8" }]
+  ["/dashboard.js", { url: new URL("../../public/dashboard.js", import.meta.url), type: "text/javascript; charset=utf-8" }],
+  ["/affiliate-admin.js", { url: new URL("../../public/affiliate/admin.js", import.meta.url), type: "text/javascript; charset=utf-8" }]
 ]);
 const dashboardHtmlUrl = new URL("../../public/index.html", import.meta.url);
+const affiliateAdminHtmlUrl = new URL("../../public/affiliate/admin.html", import.meta.url);
 const affiliateAssets = new Map([
   ["/sparen", { url: new URL("../../public/affiliate/index.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/stromvergleich", { url: new URL("../../public/affiliate/strom.html", import.meta.url), type: "text/html; charset=utf-8" }],
@@ -18,6 +20,16 @@ const affiliateAssets = new Map([
   ["/dsl-vergleich", { url: new URL("../../public/affiliate/dsl.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/affiliate.css", { url: new URL("../../public/affiliate/styles.css", import.meta.url), type: "text/css; charset=utf-8" }]
 ]);
+
+function isSafeHttpsUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function sendJson(response, status, payload, headers = {}) {
   response.writeHead(status, {
@@ -127,6 +139,52 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       return;
     }
 
+    if (pathname === "/api/affiliate/overview" && request.method === "GET") {
+      if (!sessions?.isAuthenticated(cookieHeader)) {
+        sendJson(response, 401, { error: "Authentication required." });
+        return;
+      }
+      if (!pool) {
+        sendJson(response, 200, {
+          databaseConfigured: false,
+          programs: [],
+          offers: [],
+          metrics: { clicks: 0, pendingConversions: 0, approvedConversions: 0, rejectedConversions: 0, approvedCommission: 0 }
+        });
+        return;
+      }
+      try {
+        const [programs, offers, metrics] = await Promise.all([
+          pool.query("SELECT id, name, category, country_code, status, commission_model, commission_amount, commission_currency, terms_checked_at, approved_at, created_at FROM affiliate_programs ORDER BY created_at DESC LIMIT 100"),
+          pool.query("SELECT o.id, o.program_id, p.name AS program_name, o.slug, o.title, o.vertical, o.destination_url, o.published, o.enabled, o.last_verified_at FROM affiliate_offers o JOIN affiliate_programs p ON p.id = o.program_id ORDER BY o.created_at DESC LIMIT 100"),
+          pool.query(`
+            SELECT
+              (SELECT COUNT(*)::int FROM affiliate_click_events) AS clicks,
+              (SELECT COUNT(*)::int FROM affiliate_conversions WHERE status = 'pending') AS pending_conversions,
+              (SELECT COUNT(*)::int FROM affiliate_conversions WHERE status = 'approved') AS approved_conversions,
+              (SELECT COUNT(*)::int FROM affiliate_conversions WHERE status IN ('rejected', 'cancelled')) AS rejected_conversions,
+              (SELECT COALESCE(SUM(commission_amount), 0)::numeric(12,2) FROM affiliate_conversions WHERE status = 'approved') AS approved_commission
+          `)
+        ]);
+        const row = metrics.rows[0] ?? {};
+        sendJson(response, 200, {
+          databaseConfigured: true,
+          programs: programs.rows,
+          offers: offers.rows,
+          metrics: {
+            clicks: Number(row.clicks ?? 0),
+            pendingConversions: Number(row.pending_conversions ?? 0),
+            approvedConversions: Number(row.approved_conversions ?? 0),
+            rejectedConversions: Number(row.rejected_conversions ?? 0),
+            approvedCommission: Number(row.approved_commission ?? 0)
+          }
+        });
+      } catch {
+        sendJson(response, 503, { error: "Affiliate reporting data is temporarily unavailable." });
+      }
+      return;
+    }
+
     if (pathname === "/api/session" && request.method === "GET") {
       sendJson(response, 200, { authenticated: Boolean(sessions?.isAuthenticated(cookieHeader)) });
       return;
@@ -136,6 +194,8 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       pathname === "/api/businesses" ||
       pathname === "/api/projects" ||
       pathname === "/api/tasks" ||
+      pathname === "/api/affiliate/programs" ||
+      pathname === "/api/affiliate/offers" ||
       /^\/api\/approvals\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/decision$/i.test(pathname)
     );
     if (isManagementWrite && !sessions?.isAuthenticated(cookieHeader)) {
@@ -162,6 +222,55 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
         const portfolio = createPortfolioRepository({ pool });
         const tasks = createTaskRepository({ pool });
         const approvals = createApprovalService({ pool });
+
+        if (pathname === "/api/affiliate/programs") {
+          const categories = ["energy", "broadband", "mobile", "cashback", "other"];
+          const models = ["lead", "sale", "click", "fixed", "variable"];
+          if (typeof body.name !== "string" || !body.name.trim() || body.name.length > 160 ||
+              !categories.includes(body.category) ||
+              (body.applicationUrl !== undefined && body.applicationUrl !== null && !isSafeHttpsUrl(body.applicationUrl)) ||
+              (body.termsUrl !== undefined && body.termsUrl !== null && !isSafeHttpsUrl(body.termsUrl)) ||
+              (body.commissionModel !== undefined && body.commissionModel !== null && !models.includes(body.commissionModel)) ||
+              (body.commissionAmount !== undefined && body.commissionAmount !== null &&
+                (typeof body.commissionAmount !== "number" || !Number.isFinite(body.commissionAmount) || body.commissionAmount < 0)) ||
+              (body.commissionCurrency !== undefined && body.commissionCurrency !== null &&
+                (typeof body.commissionCurrency !== "string" || !/^[A-Z]{3}$/.test(body.commissionCurrency)))) {
+            sendJson(response, 400, { error: "Affiliate programme fields are invalid." });
+            return;
+          }
+          const result = await pool.query(
+            `INSERT INTO affiliate_programs
+              (name, category, country_code, application_url, terms_url, commission_model, commission_amount, commission_currency, commission_notes)
+             VALUES ($1, $2, 'DE', $3, $4, $5, $6, $7, $8)
+             RETURNING id, name, category, country_code, status, commission_model, commission_amount, commission_currency, created_at`,
+            [body.name.trim(), body.category, body.applicationUrl ?? null, body.termsUrl ?? null,
+              body.commissionModel ?? null, body.commissionAmount ?? null, body.commissionCurrency ?? null,
+              typeof body.commissionNotes === "string" ? body.commissionNotes.slice(0, 1000) : ""]
+          );
+          sendJson(response, 201, { program: result.rows[0] });
+          return;
+        }
+
+        if (pathname === "/api/affiliate/offers") {
+          const verticals = ["strom", "gas", "dsl", "mobilfunk", "cashback", "other"];
+          if (typeof body.programId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.programId) ||
+              typeof body.slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug) ||
+              typeof body.title !== "string" || !body.title.trim() || body.title.length > 180 ||
+              !verticals.includes(body.vertical) ||
+              (body.destinationUrl !== undefined && body.destinationUrl !== null && !isSafeHttpsUrl(body.destinationUrl))) {
+            sendJson(response, 400, { error: "Affiliate offer fields are invalid." });
+            return;
+          }
+          const result = await pool.query(
+            `INSERT INTO affiliate_offers (program_id, slug, title, vertical, destination_url, disclosure_text)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING id, program_id, slug, title, vertical, destination_url, published, enabled, created_at`,
+            [body.programId, body.slug, body.title.trim(), body.vertical, body.destinationUrl ?? null,
+              typeof body.disclosureText === "string" ? body.disclosureText.slice(0, 500) : "Werbelink: Bei einem qualifizierten Abschluss können wir eine Provision erhalten."]
+          );
+          sendJson(response, 201, { offer: result.rows[0] });
+          return;
+        }
 
         if (pathname === "/api/businesses") {
           if (typeof body.name !== "string" || !body.name.trim() ||
@@ -286,6 +395,16 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
         response.end(body);
       } catch {
         sendJson(response, 500, { error: "Dashboard asset could not be loaded." });
+      }
+      return;
+    }
+
+    if (pathname === "/affiliate-admin") {
+      try {
+        const html = await readFile(affiliateAdminHtmlUrl, "utf8");
+        sendHtml(response, html);
+      } catch {
+        sendJson(response, 500, { error: "Affiliate admin UI could not be loaded." });
       }
       return;
     }
