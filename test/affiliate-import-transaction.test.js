@@ -88,3 +88,17 @@ test("affiliate import rejects pools without a connect method", async () => {
     /pool.connect/
   );
 });
+
+test("affiliate import rolls back when COMMIT fails", async () => {
+  const pool = createPool({ failAt: "COMMIT" });
+
+  await assert.rejects(
+    runAffiliateImportTransaction(pool, async () => {
+      pool.calls.push("WORK");
+      return { inserted: 1 };
+    }),
+    /failed: COMMIT/
+  );
+
+  assert.deepEqual(pool.calls, ["CONNECT", "BEGIN", "WORK", "COMMIT", "ROLLBACK", "RELEASE"]);
+});
