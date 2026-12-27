@@ -1,10 +1,13 @@
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(["pending", "approved", "rejected", "cancelled"]);
+const ALLOWED_FIELDS = new Set(["programId", "externalConversionRef", "status", "amount", "currency", "offerId", "occurredAt"]);
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function normalizeRow(input, expectedProgramId) {
   const errors = [];
   if (!input || typeof input !== "object" || Array.isArray(input)) return { errors: ["row must be an object"] };
+  const unknownFields = Object.keys(input).filter((key) => !ALLOWED_FIELDS.has(key));
+  if (unknownFields.length) errors.push("row contains unsupported fields: " + unknownFields.join(", "));
   const programId = typeof input.programId === "string" ? input.programId.trim() : "";
   const externalConversionRef = typeof input.externalConversionRef === "string" ? input.externalConversionRef.trim() : "";
   const status = typeof input.status === "string" ? input.status.trim().toLowerCase() : "";
