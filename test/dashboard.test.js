@@ -597,3 +597,45 @@ test("affiliate outbound redirect is unavailable without a database", async () =
     assert.deepEqual(await response.json(), { error: "Affiliate offers are temporarily unavailable." });
   });
 });
+
+
+test("public affiliate offers expose only enabled published offers from approved programmes", async () => {
+  const calls = [];
+  const pool = {
+    async query(sql) {
+      calls.push(sql);
+      return { rows: [{ slug: "strom-tarif", title: "Stromtarif", vertical: "strom",
+        disclosure_text: "Werbung · Wir können eine Provision erhalten." }] };
+    }
+  };
+  await withServer({ pool }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/offers/public`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /max-age=60/);
+    const data = await response.json();
+    assert.equal(data.offers[0].slug, "strom-tarif");
+    assert.match(calls[0], /o.enabled = true AND o.published = true/);
+    assert.match(calls[0], /p.status = 'approved'/);
+    assert.doesNotMatch(calls[0], /destination_url/);
+  });
+});
+
+test("public affiliate offers fail closed to an empty list without a database", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/affiliate/offers/public`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { offers: [] });
+  });
+});
+
+test("affiliate offers client is served and the public landing page includes its mount point", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    const script = await fetch(`${baseUrl}/affiliate-offers.js`);
+    assert.equal(script.status, 200);
+    assert.match(await script.text(), /sponsored nofollow noopener/);
+    const page = await fetch(`${baseUrl}/sparen`);
+    const html = await page.text();
+    assert.match(html, /data-affiliate-offers/);
+    assert.match(html, /affiliate-offers\.js/);
+  });
+});
