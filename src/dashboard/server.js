@@ -374,6 +374,52 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       return;
     }
 
+    const outboundMatch = pathname.match(/^\/go\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
+    if (outboundMatch) {
+      if (!pool) {
+        sendJson(response, 503, { error: "Affiliate offers are temporarily unavailable." });
+        return;
+      }
+      try {
+        const requestedChannel = new URL(request.url ?? "/", "http://localhost").searchParams.get("channel");
+        const sourceChannel = ["website", "organic_social", "newsletter", "other"].includes(requestedChannel)
+          ? requestedChannel : "website";
+        const requestedPath = new URL(request.url ?? "/", "http://localhost").searchParams.get("from") ?? "/";
+        const pagePath = typeof requestedPath === "string" &&
+          requestedPath.startsWith("/") && !requestedPath.startsWith("//") &&
+          requestedPath.length <= 200 && !/[\\r\\n]/.test(requestedPath)
+          ? requestedPath.split("?")[0].split("#")[0] || "/" : "/";
+        const result = await pool.query(
+          `SELECT o.id, o.destination_url
+           FROM affiliate_offers o
+           JOIN affiliate_programs p ON p.id = o.program_id
+           WHERE o.slug = $1 AND o.enabled = true AND o.published = true
+             AND p.status = 'approved'
+           LIMIT 1`,
+          [outboundMatch[1]]
+        );
+        const offer = result.rows[0];
+        if (!offer || !isSafeHttpsUrl(offer.destination_url)) {
+          sendJson(response, 404, { error: "Affiliate offer not found." });
+          return;
+        }
+        await pool.query(
+          "INSERT INTO affiliate_click_events (offer_id, page_path, source_channel) VALUES ($1, $2, $3)",
+          [offer.id, pagePath, sourceChannel]
+        );
+        response.writeHead(302, {
+          location: offer.destination_url,
+          "cache-control": "no-store",
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff"
+        });
+        response.end();
+      } catch {
+        sendJson(response, 503, { error: "Affiliate redirect is temporarily unavailable." });
+      }
+      return;
+    }
+
     const affiliateAsset = affiliateAssets.get(pathname);
     if (affiliateAsset) {
       try {
