@@ -188,6 +188,35 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             }
           }
         }
+        const externalRefs = [...new Set(preview.rows
+          .filter((row) => row.status === "valid" && row.normalized)
+          .map((row) => row.normalized.externalConversionRef))];
+        if (externalRefs.length) {
+          const existing = await pool.query(
+            `SELECT external_conversion_ref, status, commission_amount, commission_currency, offer_id, occurred_at
+             FROM affiliate_conversions
+             WHERE program_id = $1 AND external_conversion_ref = ANY($2::text[])`,
+            [body.programId, externalRefs]
+          );
+          const existingByRef = new Map(existing.rows.map((row) => [row.external_conversion_ref, row]));
+          for (const row of preview.rows) {
+            if (row.status !== "valid" || !row.normalized) continue;
+            const current = existingByRef.get(row.normalized.externalConversionRef);
+            if (!current) continue;
+            const sameAmount = Number(current.commission_amount).toFixed(2) === row.normalized.amount;
+            const sameCurrency = String(current.commission_currency).trim() === row.normalized.currency;
+            const sameOffer = (current.offer_id ?? null) === (row.normalized.offerId ?? null);
+            const currentOccurredAt = current.occurred_at == null ? null : new Date(current.occurred_at).toISOString();
+            const sameOccurredAt = currentOccurredAt === row.normalized.occurredAt;
+            if (current.status === row.normalized.status && sameAmount && sameCurrency && sameOffer && sameOccurredAt) {
+              row.status = "duplicate";
+              row.errors = ["conversion already exists with identical values"];
+            } else {
+              row.status = "quarantined";
+              row.errors = ["conversion reference already exists with different values; manual review required"];
+            }
+          }
+        }
         preview.counts = { total: preview.rows.length, valid: 0, duplicate: 0, quarantined: 0, rejected: 0 };
         for (const row of preview.rows) preview.counts[row.status] += 1;
         sendJson(response, 200, { ...preview, writePerformed: false });
