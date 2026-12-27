@@ -61,9 +61,13 @@ export function createPersistentSessionStore({
         (user_id, token_hash, credential_version, created_at, last_seen_at, idle_expires_at, absolute_expires_at)
        SELECT id, $2, $3, $4, $4, $5, $6
        FROM users
-       WHERE id = $1 AND status = 'active' AND credential_version = $3`,
+       WHERE id = $1 AND status = 'active' AND credential_version = $3
+       RETURNING id`,
       [userId, digest(token), credentialVersion, createdAt, idleExpiresAt, absoluteExpiresAt]
     );
+    if ((result.rowCount ?? result.rows?.length ?? 0) !== 1) {
+      throw new Error("Active user with matching credential version was not found.");
+    }
     return Object.freeze({ token, cookie: serializeCookie(token, absoluteTtlMs) });
   }
 
