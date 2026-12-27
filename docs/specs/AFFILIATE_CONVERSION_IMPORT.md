@@ -1,27 +1,28 @@
 # Affiliate Conversion Import — Implementation Contract
 
 **Module:** VENTURE OS / Affiliate Savings Engine  
-**Status:** Approved technical contract; adapter implementation pending partner format and credentials  
+**Status:** Draft implementation contract; preview validator implemented, write importer and partner adapters pending  
 **Date:** 2026-12-27
 
 ## 1. Purpose
 
 Import partner-reported conversion events into `affiliate_conversions` without fabricating events, double-counting commissions, or storing customer identity data. The import is an administrative operation and must never be exposed publicly.
 
-## 2. Canonical record
+## 2. Canonical preview record
 
-Each normalized row accepted by the current preview API must contain exactly the following allowlisted fields (no extra fields are accepted):
+Each input row accepted by the current preview API must contain only the following allowlisted fields. Unknown fields are rejected; the preview validator does not silently discard them.
 
 | Field | Type | Rule |
 |---|---|---|
 | `programId` | UUID | Must reference an existing partner programme |
 | `externalConversionRef` | string | Required stable partner event ID; max 200 chars |
 | `status` | enum | `pending`, `approved`, `rejected`, `cancelled` |
-| `amount` | decimal | Finite, non-negative; decimal precision <= 2 |
-| `currency` | string | ISO-like uppercase three-letter code |
+| `amount` | decimal | Non-negative; decimal precision <= 2 |
+| `currency` | string | Three-letter uppercase code |
 | `offerId` | UUID/null | Must belong to the same programme when supplied |
-| `occurredAt` | ISO-8601 timestamp with timezone | Partner event time, not import time; required by the current preview validator |
-| `batchRef` | string | Generated import batch identifier |
+| `occurredAt` | ISO-8601 timestamp with timezone | Partner event time; required by the current preview validator |
+
+The current API does **not** accept `batchRef` as an input field. A future write importer must generate its own batch identifier server-side and persist it in the audit tables.
 
 Never import names, email addresses, phone numbers, postal addresses, bank data, IP addresses, or raw user-agent values.
 
@@ -39,31 +40,31 @@ Partner-specific adapters remain disabled until the programme is approved and th
 
 ## 4. Idempotency and state handling
 
-The database uniqueness key `(program_id, external_conversion_ref)` is the idempotency boundary.
+The database uniqueness key `(program_id, external_conversion_ref)` is the intended idempotency boundary for the future write importer.
 
 - First import inserts the partner event.
-- Re-importing the same event must update the existing record, not create a duplicate.
-- A later partner status may update an earlier status (for example, pending → approved or pending → rejected).
+- Re-importing the same event must not create a duplicate.
+- A later partner status may update an earlier status (for example, pending → approved or pending → rejected), subject to explicit transition rules.
 - A terminal state must not silently revert to pending.
-- A cancellation/reversal after approval must be retained as a distinct auditable state transition; the current schema only stores the latest state, so a separate append-only event ledger is required before production reconciliation.
+- A cancellation/reversal after approval must be retained as a distinct auditable state transition; the append-only event ledger is required before production reconciliation.
 - Currency and commission corrections must be traceable to the source report and batch.
 
-Until the append-only ledger exists, imports that would change an already terminal conversion or alter its amount/currency must be quarantined for manual review rather than overwritten.
+Until the write importer, transaction handling, and event ledger are implemented and tested, no conversion records may be inserted or updated.
 
-## 5. Batch processing
+## 5. Batch processing requirements
 
-The importer must:
+The future importer must:
 1. authenticate an administrator and enforce same-origin JSON requests;
 2. validate the whole file before writing any rows;
 3. reject oversized files, too many rows, invalid encodings, unknown programmes, unknown offers, duplicate IDs with conflicting values, and invalid dates;
-4. assign a batch reference and persist source filename (sanitized), source checksum, adapter/version, import timestamp, and row-level outcome;
+4. generate a batch reference server-side and persist source filename (sanitized), source checksum, adapter/version, import timestamp, and row-level outcome;
 5. use a database transaction for all-or-nothing batch writes;
 6. return inserted, updated, duplicate, quarantined, and rejected counts without exposing raw partner data;
 7. never enable or publish offers as a side effect.
 
-## 6. Required schema additions before live import
+## 6. Required audit schema
 
-Add an import-batch table with:
+The import-batch table must contain:
 - UUID primary key;
 - programme foreign key;
 - adapter key and version;
@@ -73,7 +74,7 @@ Add an import-batch table with:
 - actor identifier;
 - created timestamp.
 
-Add an append-only conversion event table with:
+The append-only conversion event table must contain:
 - conversion foreign key;
 - previous and new status;
 - previous and new amount/currency where applicable;
