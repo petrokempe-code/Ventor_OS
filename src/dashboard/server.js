@@ -152,7 +152,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
           databaseConfigured: false,
           programs: [],
           offers: [],
-          metrics: { clicks: 0, pendingConversions: 0, approvedConversions: 0, rejectedConversions: 0, approvedCommissionByCurrency: [] }
+          metrics: { clicks: 0, pendingConversions: 0, approvedConversions: 0, rejectedConversions: 0, approvedCommissionByCurrency: [], conversionRatePercent: 0 }
         });
         return;
       }
@@ -185,6 +185,9 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             pendingConversions: Number(row.pending_conversions ?? 0),
             approvedConversions: Number(row.approved_conversions ?? 0),
             rejectedConversions: Number(row.rejected_conversions ?? 0),
+            conversionRatePercent: Number(row.clicks ?? 0) > 0
+              ? Number(((Number(row.approved_conversions ?? 0) / Number(row.clicks)) * 100).toFixed(2))
+              : 0,
             approvedCommissionByCurrency: commissions.rows.map((entry) => ({
               currency: entry.currency,
               amount: Number(entry.amount ?? 0)
