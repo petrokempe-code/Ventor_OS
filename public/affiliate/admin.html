@@ -45,6 +45,16 @@
     </form>
     <div class="record-list" id="offer-list"><p class="empty-state">Angebote werden geladen …</p></div>
   </section>
+  <section class="section panel">
+    <div class="section-heading"><div><p class="eyebrow">DATENQUALITÄT</p><h2>Conversion-Import prüfen</h2></div><span class="count-pill">NUR VORSCHAU · KEIN IMPORT</span></div>
+    <p>Füge normalisierte Partnerdaten als JSON-Array ein. Maximal 500 Zeilen und 256 KB. Die Vorschau prüft Format, Duplikate und Programmzuordnung. Es werden keine Conversions gespeichert.</p>
+    <form id="import-preview-form" class="lower-grid">
+      <div class="management-form"><label for="i-program">Partnerprogramm</label><select id="i-program" required><option value="">Programm auswählen</option></select></div>
+      <div class="management-form"><label for="i-rows">JSON-Zeilen</label><textarea id="i-rows" rows="8" required spellcheck="false" placeholder='[{"programId":"…","externalConversionRef":"…","status":"pending","amount":"12.50","currency":"EUR","occurredAt":"2026-12-01T10:00:00.000Z"}]'></textarea></div>
+      <div class="management-form"><button class="refresh-button" type="submit">Vorschau validieren</button><p class="form-message" id="import-message" aria-live="polite"></p></div>
+    </form>
+    <pre id="import-result" class="empty-state" aria-live="polite">Noch keine Vorschau ausgeführt.</pre>
+  </section>
   <footer>VENTURE OS · Affiliate Revenue Engine · Keine Provision wird als Umsatz ausgewiesen, bevor der Partner sie bestätigt hat.</footer>
 </main>
 </body></html>
