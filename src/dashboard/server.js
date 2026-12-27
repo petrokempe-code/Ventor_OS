@@ -154,7 +154,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
         return;
       }
       try {
-        const [programs, offers, metrics] = await Promise.all([
+        const [programs, offers, metrics, commissions] = await Promise.all([
           pool.query("SELECT id, name, category, country_code, status, commission_model, commission_amount, commission_currency, terms_checked_at, approved_at, created_at FROM affiliate_programs ORDER BY created_at DESC LIMIT 100"),
           pool.query("SELECT o.id, o.program_id, p.name AS program_name, o.slug, o.title, o.vertical, o.destination_url, o.published, o.enabled, o.last_verified_at FROM affiliate_offers o JOIN affiliate_programs p ON p.id = o.program_id ORDER BY o.created_at DESC LIMIT 100"),
           pool.query(`
@@ -182,7 +182,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
             pendingConversions: Number(row.pending_conversions ?? 0),
             approvedConversions: Number(row.approved_conversions ?? 0),
             rejectedConversions: Number(row.rejected_conversions ?? 0),
-            approvedCommissionByCurrency: metrics[3].rows.map((entry) => ({
+            approvedCommissionByCurrency: commissions.rows.map((entry) => ({
               currency: entry.currency,
               amount: Number(entry.amount ?? 0)
             }))
