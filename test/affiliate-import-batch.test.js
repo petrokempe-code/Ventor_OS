@@ -192,3 +192,23 @@ test("affiliate batch permits approved to cancelled with an audit event", async 
   assert.ok(event);
   assert.deepEqual(event.params.slice(4, 7), ["approved", "cancelled", "12.50"]);
 });
+
+test("affiliate batch rejects unsafe source labels before opening a database connection", async () => {
+  const pool = makePool();
+  await assert.rejects(
+    importAffiliateBatch({ pool, ...metadata, sourceLabel: "../private/customer-export.csv", rows: [] }),
+    /sanitized label/
+  );
+  assert.equal(pool.calls.length, 0);
+});
+
+test("affiliate batch requires an explicit timezone on normalized occurrence timestamps", async () => {
+  const pool = makePool();
+  const invalid = row();
+  invalid.normalized.occurredAt = "2026-12-01T10:00:00";
+  await assert.rejects(
+    importAffiliateBatch({ pool, ...metadata, rows: [invalid] }),
+    /normalized valid conversion/
+  );
+  assert.equal(pool.calls.length, 0);
+});
