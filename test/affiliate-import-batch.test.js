@@ -140,3 +140,55 @@ test("affiliate batch rejects unknown preview statuses before opening a database
   );
   assert.equal(pool.calls.length, 0);
 });
+
+test("affiliate batch advances pending conversion to approved and audits previous and new values", async () => {
+  const existing = [{
+    id: 55, external_conversion_ref: "conversion-1", status: "pending",
+    commission_amount: "12.50", commission_currency: "EUR", offer_id: OFFER,
+    occurred_at: "2026-12-01T10:00:00.000Z"
+  }];
+  const pool = makePool({ existing });
+  const approved = row();
+  approved.normalized.status = "approved";
+  const result = await importAffiliateBatch({ pool, ...metadata, rows: [approved] });
+
+  assert.equal(result.counts.updated, 1);
+  assert.equal(result.counts.quarantined, 0);
+  const update = pool.calls.find((call) => call.sql.startsWith("UPDATE affiliate_conversions"));
+  assert.ok(update, "conversion state should be updated");
+  const event = pool.calls.find((call) => call.sql.startsWith("INSERT INTO affiliate_conversion_events"));
+  assert.ok(event, "state transition should be audited");
+  assert.deepEqual(event.params.slice(4, 7), ["pending", "approved", "12.50"]);
+});
+
+test("affiliate batch refuses terminal status reversal and quarantines it", async () => {
+  const existing = [{
+    id: 55, external_conversion_ref: "conversion-1", status: "rejected",
+    commission_amount: "12.50", commission_currency: "EUR", offer_id: OFFER,
+    occurred_at: "2026-12-01T10:00:00.000Z"
+  }];
+  const pool = makePool({ existing });
+  const pending = row();
+  const result = await importAffiliateBatch({ pool, ...metadata, rows: [pending] });
+
+  assert.equal(result.counts.quarantined, 1);
+  assert.equal(result.counts.updated, 0);
+  assert.equal(pool.calls.some((call) => call.sql.startsWith("UPDATE affiliate_conversions")), false);
+});
+
+test("affiliate batch permits approved to cancelled with an audit event", async () => {
+  const existing = [{
+    id: 55, external_conversion_ref: "conversion-1", status: "approved",
+    commission_amount: "12.50", commission_currency: "EUR", offer_id: OFFER,
+    occurred_at: "2026-12-01T10:00:00.000Z"
+  }];
+  const pool = makePool({ existing });
+  const cancelled = row();
+  cancelled.normalized.status = "cancelled";
+  const result = await importAffiliateBatch({ pool, ...metadata, rows: [cancelled] });
+
+  assert.equal(result.counts.updated, 1);
+  const event = pool.calls.find((call) => call.sql.startsWith("INSERT INTO affiliate_conversion_events"));
+  assert.ok(event);
+  assert.deepEqual(event.params.slice(4, 7), ["approved", "cancelled", "12.50"]);
+});
