@@ -39,9 +39,17 @@ export async function importAffiliateBatch({
     actorId: requireText(actorId, "actorId", 120)
   };
 
+  const seenRowNumbers = new Set();
   const prepared = rows.map((item, index) => {
     if (!item || !Number.isInteger(item.rowNumber) || item.rowNumber < 1) {
       throw new TypeError(`rows[${index}].rowNumber must be a positive integer`);
+    }
+    if (seenRowNumbers.has(item.rowNumber)) {
+      throw new TypeError(`rows[${index}].rowNumber must be unique`);
+    }
+    seenRowNumbers.add(item.rowNumber);
+    if (!["valid", "duplicate", "quarantined", "rejected"].includes(item.status)) {
+      throw new TypeError(`rows[${index}] has an unsupported preview status`);
     }
     if (item.status !== "valid") return { rowNumber: item.rowNumber, status: item.status };
     const row = item.normalized;
