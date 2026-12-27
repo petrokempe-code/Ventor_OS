@@ -645,7 +645,7 @@ test("affiliate offers client is served and the public landing page includes its
 
 test("affiliate revenue admin displays the conversion rate metric", async () => {
   await withServer({ pool: null }, async (baseUrl) => {
-    const page = await fetch(`${baseUrl}/affiliate/admin`);
+    const page = await fetch(`${baseUrl}/affiliate-admin`);
     assert.equal(page.status, 200);
     const html = await page.text();
     assert.match(html, /Freigegebene Conversion-Rate/);
