@@ -5,6 +5,7 @@ import { createPortfolioRepository } from "../repositories/portfolio-repository.
 import { createTaskRepository } from "../repositories/task-repository.js";
 import { createApprovalService } from "../services/approval-service.js";
 import { createLoginRateLimiter } from "../auth/login-rate-limiter.js";
+import { validateAffiliateImportRows } from "../affiliate/validate-import.js";
 
 const publicAssets = new Map([
   ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
@@ -55,11 +56,11 @@ function sendHtml(response, html) {
   response.end(html);
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = 4096) {
   let raw = "";
   for await (const chunk of request) {
     raw += chunk.toString("utf8");
-    if (Buffer.byteLength(raw, "utf8") > 4096) {
+    if (Buffer.byteLength(raw, "utf8") > maxBytes) {
       const error = new Error("Request body too large.");
       error.statusCode = 413;
       throw error;
@@ -139,6 +140,62 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       }
       sessions.revoke(cookieHeader);
       sendJson(response, 200, { ok: true }, { "set-cookie": sessions.clearCookie() });
+      return;
+    }
+
+    if (pathname === "/api/affiliate/import/preview" && request.method === "POST") {
+      if (!sessions?.isAuthenticated(cookieHeader)) {
+        sendJson(response, 401, { error: "Authentication required." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Content-Type must be application/json." });
+        return;
+      }
+      if (!pool) {
+        sendJson(response, 503, { error: "Import preview requires a configured database." });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request, 262144);
+        if (typeof body.programId !== "string" || !Array.isArray(body.rows) || body.rows.length > 500) {
+          sendJson(response, 400, { error: "A programme ID and at most 500 normalized rows are required." });
+          return;
+        }
+        const program = await pool.query("SELECT id FROM affiliate_programs WHERE id = $1 LIMIT 1", [body.programId]);
+        if (!program.rows.length) {
+          sendJson(response, 400, { error: "Selected affiliate programme was not found." });
+          return;
+        }
+        const preview = validateAffiliateImportRows(body.rows, { expectedProgramId: body.programId, maxRows: 500 });
+        const offerIds = [...new Set(preview.rows.filter((row) => row.normalized?.offerId).map((row) => row.normalized.offerId))];
+        for (const offerId of offerIds) {
+          const offer = await pool.query(
+            "SELECT id FROM affiliate_offers WHERE id = $1 AND program_id = $2 LIMIT 1",
+            [offerId, body.programId]
+          );
+          if (!offer.rows.length) {
+            for (const row of preview.rows) {
+              if (row.normalized?.offerId === offerId) {
+                row.status = "rejected";
+                row.errors = ["offerId does not belong to the selected programme"];
+                delete row.normalized;
+              }
+            }
+          }
+        }
+        preview.counts = { total: preview.rows.length, valid: 0, duplicate: 0, quarantined: 0, rejected: 0 };
+        for (const row of preview.rows) preview.counts[row.status] += 1;
+        sendJson(response, 200, { ...preview, writePerformed: false });
+      } catch (error) {
+        sendJson(response, error.statusCode ?? 400, {
+          error: error.statusCode === 413 ? "Import preview payload exceeds 256 KB." : "Import preview could not be validated."
+        });
+      }
       return;
     }
 
