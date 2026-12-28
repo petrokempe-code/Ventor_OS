@@ -77,6 +77,7 @@ test("PostgreSQL persists affiliate imports atomically and enforces the immutabl
 
     const approved = await importAffiliateBatch({
       ...metadata,
+      previewId: null,
       sourceChecksum: "b".repeat(64),
       rows: [{
         rowNumber: 1,
