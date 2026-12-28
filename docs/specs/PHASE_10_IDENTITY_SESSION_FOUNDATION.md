@@ -22,11 +22,11 @@ An earlier isolated prototype awaited the INSERT query but referenced an undecla
 1. Migration 002 remains a draft and is not part of the migration registry.
 2. The service is not wired into login, logout, session middleware, or protected dashboard routes.
 3. Password hashing, password reset, owner bootstrap, MFA, and route-level RBAC are not implemented here.
-4. Disposable PostgreSQL integration tests are still required; current session-store tests use a deterministic pool double.
+4. A disposable PostgreSQL integration test now applies migrations 001 and 002 in a temporary schema and exercises session create/authenticate/revoke. This verifies the draft against the PostgreSQL service version used in CI, but not against a live Neon database.
 5. The migration must be reviewed against the supported PostgreSQL version and tested on a disposable database before registration.
 6. Existing exposed database credentials must be rotated before any live Neon connection.
 7. A live database migration, account creation, production deployment, or authentication cutover requires separate explicit authorization.
 
 ## Verification boundary
 
-CI can establish unit tests, syntax checks, build success, and the repository's existing PostgreSQL integration suite. It cannot establish that Neon is reachable, that migration 002 is safe on a live database, or that public deployment is secure.
+CI can establish unit tests, syntax checks, build success, and disposable PostgreSQL integration of the draft schema/session lifecycle. It cannot establish that Neon is reachable, that migration 002 is safe on a live database, or that public deployment is secure.
