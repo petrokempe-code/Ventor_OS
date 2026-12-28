@@ -911,3 +911,24 @@ test("affiliate import preview stays read-only and commit is disabled without a 
     assert.equal(queries.some((sql) => /INSERT|UPDATE|DELETE/i.test(sql)), false);
   });
 });
+
+
+test("legal information drafts are served publicly but remain explicitly non-indexable and marked incomplete", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    for (const [path, heading, placeholder] of [
+      ["/impressum", /Impressum|Anbieterkennzeichnung/, /\[BITTE ERGÄNZEN/],
+      ["/datenschutz", /Datenschutzhinweise|Datenschutzerklärung/, /\[BITTE PRÜFEN/]
+    ]) {
+      const response = await fetch(`${baseUrl}${path}`);
+      assert.equal(response.status, 200, path);
+      assert.match(response.headers.get("content-type"), /text\/html/, path);
+      const html = await response.text();
+      assert.match(html, heading, path);
+      assert.match(html, /name="robots" content="noindex, nofollow"/, path);
+      assert.match(html, /ENTWURF · NICHT VERÖFFENTLICHUNGSFÄHIG/, path);
+      assert.match(html, placeholder, path);
+      assert.match(html, /href="\/impressum"/, path);
+      assert.match(html, /href="\/datenschutz"/, path);
+    }
+  });
+});
