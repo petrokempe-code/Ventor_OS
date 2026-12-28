@@ -6,6 +6,9 @@ import { createTaskRepository } from "../repositories/task-repository.js";
 import { createApprovalService } from "../services/approval-service.js";
 import { createLoginRateLimiter } from "../auth/login-rate-limiter.js";
 import { validateAffiliateImportRows } from "../affiliate/validate-import.js";
+import { createHash, randomUUID } from "node:crypto";
+import { createAffiliateImportPreviewToken, verifyAffiliateImportPreviewToken } from "../affiliate/import-preview-token.js";
+import { importAffiliateBatch } from "../affiliate/import-batch.js";
 
 const publicAssets = new Map([
   ["/styles.css", { url: new URL("../../public/styles.css", import.meta.url), type: "text/css; charset=utf-8" }],
@@ -87,7 +90,7 @@ function sameOrigin(request) {
   }
 }
 
-export function createDashboardServer({ pool = null, sessions = null, loginLimiter = createLoginRateLimiter() } = {}) {
+export function createDashboardServer({ pool = null, sessions = null, loginLimiter = createLoginRateLimiter(), importSigningSecret = process.env.AFFILIATE_IMPORT_SIGNING_SECRET ?? null } = {}) {
   return createServer(async (request, response) => {
     const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
     const cookieHeader = request.headers.cookie ?? "";
@@ -219,7 +222,17 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
         }
         preview.counts = { total: preview.rows.length, valid: 0, duplicate: 0, quarantined: 0, rejected: 0 };
         for (const row of preview.rows) preview.counts[row.status] += 1;
-        sendJson(response, 200, { ...preview, writePerformed: false });
+        const actorId = sessions.getAuthenticatedActor(cookieHeader);
+        const previewId = randomUUID();
+        const sourceChecksum = createHash("sha256").update(JSON.stringify(preview.rows)).digest("hex");
+        const signedPreview = { previewId, actorId, programId: body.programId, rows: preview.rows, sourceChecksum };
+        const previewToken = typeof importSigningSecret === "string" && Buffer.byteLength(importSigningSecret, "utf8") >= 32
+          ? createAffiliateImportPreviewToken({ secret: importSigningSecret, preview: signedPreview, ttlSeconds: 300 })
+          : null;
+        sendJson(response, 200, {
+          ...preview, writePerformed: false, previewId, previewToken,
+          commitAvailable: Boolean(previewToken), expiresInSeconds: previewToken ? 300 : null
+        });
       } catch (error) {
         sendJson(response, error.statusCode ?? 400, {
           error: error.statusCode === 413 ? "Import preview payload exceeds 256 KB." : "Import preview could not be validated."
@@ -228,6 +241,52 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       return;
     }
 
+
+    if (pathname === "/api/affiliate/import/commit" && request.method === "POST") {
+      if (!sessions?.isAuthenticated(cookieHeader)) {
+        sendJson(response, 401, { error: "Authentication required." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Content-Type must be application/json." });
+        return;
+      }
+      if (!pool) {
+        sendJson(response, 503, { error: "Import commit requires a configured database." });
+        return;
+      }
+      if (typeof importSigningSecret !== "string" || Buffer.byteLength(importSigningSecret, "utf8") < 32) {
+        sendJson(response, 503, { error: "Import approval is not configured." });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request, 262144);
+        if (body.confirm !== true || typeof body.previewToken !== "string") {
+          sendJson(response, 400, { error: "Explicit confirmation and a valid preview token are required." });
+          return;
+        }
+        const actorId = sessions.getAuthenticatedActor(cookieHeader);
+        const preview = verifyAffiliateImportPreviewToken({ secret: importSigningSecret, token: body.previewToken, actorId });
+        const result = await importAffiliateBatch({
+          pool, programId: preview.programId, rows: preview.rows, actorId,
+          previewId: preview.previewId,
+          adapterKey: "admin-normalized-json", adapterVersion: "1.0.0",
+          sourceChecksum: preview.sourceChecksum, sourceLabel: "admin-normalized-json"
+        });
+        sendJson(response, 200, result);
+      } catch (error) {
+        if (error?.code === "23505" && error?.constraint === "affiliate_import_batches_preview_id_key") {
+          sendJson(response, 409, { error: "Diese Freigabe wurde bereits verwendet." });
+          return;
+        }
+        sendJson(response, 400, { error: "Import konnte nicht freigegeben werden. Vorschau erneut prüfen." });
+      }
+      return;
+    }
     if (pathname === "/api/affiliate/overview" && request.method === "GET") {
       if (!sessions?.isAuthenticated(cookieHeader)) {
         sendJson(response, 401, { error: "Authentication required." });
