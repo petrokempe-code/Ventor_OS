@@ -30,7 +30,9 @@ export function createAuthorizationPolicy({ rolePermissions = Object.create(null
     permissionsByRole.set(role, normalized);
   }
 
-  function authorize({ roles, permission } = {}) {
+  function authorize(request = {}) {
+    if (!isPlainObject(request)) return false;
+    const { roles, permission } = request;
     if (!Array.isArray(roles) || typeof permission !== "string" ||
         permission.length === 0 || permission.trim() !== permission) {
       return false;
