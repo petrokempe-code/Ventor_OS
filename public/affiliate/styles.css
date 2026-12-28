@@ -29,3 +29,14 @@
 .live-offer-card .commercial-disclosure{font-size:11px;color:#667487;background:#f5f7fa;border-left:3px solid #d8f36a;padding:10px 12px;margin:12px 0}
 .live-offer-link{background:#102b48;color:#fff;text-align:center}
 .live-offer-link:hover{background:#1b4167;color:#fff}
+
+
+.legal-page{max-width:980px;margin:0 auto}
+.legal-draft-banner{border:2px solid #a34a24;background:#fff5ee;color:#642b16;border-radius:12px;padding:20px 22px;margin:36px 0 28px}
+.legal-draft-banner strong{display:block;font-size:13px;letter-spacing:.08em}
+.legal-draft-banner p{margin:9px 0 0;line-height:1.6}
+.legal-card{display:block;min-height:0}
+.legal-card h2{font-size:20px;letter-spacing:-.4px;margin:28px 0 10px}
+.legal-card h2:first-child{margin-top:0}
+.legal-card p{line-height:1.7;overflow-wrap:anywhere}
+.legal-source-note{font-size:12px;color:var(--muted);line-height:1.6;margin:22px 0 0}
