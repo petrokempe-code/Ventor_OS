@@ -25,6 +25,8 @@ const affiliateAssets = new Map([
   ["/gasvergleich", { url: new URL("../../public/affiliate/gas.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/dsl-vergleich", { url: new URL("../../public/affiliate/dsl.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/kostenrechner", { url: new URL("../../public/affiliate/kostenrechner.html", import.meta.url), type: "text/html; charset=utf-8" }],
+  ["/impressum", { url: new URL("../../public/affiliate/impressum.html", import.meta.url), type: "text/html; charset=utf-8" }],
+  ["/datenschutz", { url: new URL("../../public/affiliate/datenschutz.html", import.meta.url), type: "text/html; charset=utf-8" }],
   ["/affiliate.css", { url: new URL("../../public/affiliate/styles.css", import.meta.url), type: "text/css; charset=utf-8" }]
 ]);
 
