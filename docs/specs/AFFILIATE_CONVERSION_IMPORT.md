@@ -1,104 +1,131 @@
 # Affiliate Conversion Import — Implementation Contract
 
 **Module:** VENTURE OS / Affiliate Savings Engine  
-**Status:** Draft implementation contract; read-only preview API, signed preview approval, explicit commit endpoint, transactional import service, PostgreSQL integration tests, and replay protection implemented; partner-specific adapters and production configuration remain release gates  
-**Date:** 2026-12-27
+**Status:** Normalized JSON preview and two-phase admin import implemented; partner-specific adapters and production readiness remain release gates.  
+**Date:** 2026-12-28
 
 ## 1. Purpose
 
-Import partner-reported conversion events into `affiliate_conversions` without fabricating events, double-counting commissions, or storing customer identity data. The import is an administrative operation and must never be exposed publicly.
+Import partner-reported conversion events into `affiliate_conversions` without fabricating events, double-counting commissions, or storing customer identity data. Import operations are administrative and must never be exposed publicly.
+
+The current implementation accepts normalized JSON rows. It does not yet parse partner CSV exports or connect to partner dashboards.
 
 ## 2. Canonical preview record
 
-Each input row accepted by the current preview API must contain only the following allowlisted fields. Unknown fields are rejected; the preview validator does not silently discard them.
+Each input row accepted by the preview API must contain only the allowlisted fields below. Unknown fields are rejected rather than silently discarded.
 
 | Field | Type | Rule |
 |---|---|---|
 | `programId` | UUID | Must reference an existing partner programme |
 | `externalConversionRef` | string | Required stable partner event ID; max 200 chars |
 | `status` | enum | `pending`, `approved`, `rejected`, `cancelled` |
-| `amount` | decimal | Non-negative; decimal precision <= 2 |
+| `amount` | decimal string | Non-negative; maximum two decimal places |
 | `currency` | string | Three-letter uppercase code |
-| `offerId` | UUID/null | Must belong to the same programme when supplied |
-| `occurredAt` | ISO-8601 timestamp with timezone | Partner event time; required by the current preview validator |
+| `offerId` | UUID/null | When supplied, must belong to the same programme |
+| `occurredAt` | ISO-8601 timestamp | Timezone required |
 
-The current API does **not** accept `batchRef` as an input field. A future write importer must generate its own batch identifier server-side and persist it in the audit tables.
+The current API does not accept `batchRef` as an input field. The importer generates its own batch identifier server-side.
 
 Never import names, email addresses, phone numbers, postal addresses, bank data, IP addresses, or raw user-agent values.
 
 ## 3. Source adapters
 
-Do not guess a partner CSV layout. Each approved partner gets a versioned adapter with:
+Do not guess a partner CSV layout. Each approved partner needs a versioned adapter with:
+
 - documented source report and export format;
 - explicit column mapping and timezone/currency rules;
 - partner programme ID mapping;
 - status mapping, including cancellation/reversal semantics;
-- fixture files with synthetic data only;
+- synthetic fixture files;
 - tests for malformed rows, duplicates, unknown statuses, and currency precision.
 
-Partner-specific adapters remain disabled until the programme is approved and the report format has been inspected.
+Partner-specific adapters remain a release gate. The current `admin-normalized-json` adapter accepts only normalized rows supplied by an authenticated administrator; it does not establish that a partner has approved the programme or that a reported conversion is genuine.
 
-## 4. Idempotency and state handling
+## 4. Two-phase approval, idempotency, and state handling
 
-The database uniqueness key `(program_id, external_conversion_ref)` is the intended idempotency boundary for the future write importer.
+### Preview phase
+
+`POST /api/affiliate/import/preview`:
+
+- requires an authenticated dashboard session, same-origin request, and JSON content type;
+- accepts at most 500 normalized rows and a 256 KB request body;
+- checks programme existence and offer ownership;
+- validates rows and compares references with existing conversions;
+- performs read-only database queries and returns `writePerformed: false`;
+- when a valid signing secret is configured, returns a five-minute HMAC-SHA-256 signed preview token.
+
+The signed token binds the preview ID, authenticated actor, programme, normalized preview rows, and SHA-256 checksum. The client cannot alter the signed rows or substitute a different actor/programme at commit time.
+
+### Commit phase
+
+`POST /api/affiliate/import/commit`:
+
+- requires a separate explicit administrator confirmation (`confirm: true`);
+- accepts the signed preview token, not replacement row data;
+- verifies signature, expiry, and actor binding;
+- rechecks programme approval and offer ownership inside the import transaction;
+- writes the batch, conversion rows, event ledger, and outcome counters atomically.
+
+Tokens expire after five minutes. A token signed for one actor cannot be used by another actor. If `AFFILIATE_IMPORT_SIGNING_SECRET` is missing or shorter than 32 bytes, preview remains read-only and commit is disabled. Configure a unique random secret in runtime configuration; never commit the secret to Git or reuse dashboard/database credentials.
+
+### Replay protection
+
+Each preview receives a UUID. Migration `006_affiliate_preview_commit_idempotency.sql` adds a unique partial index on `affiliate_import_batches.preview_id`. A successful commit consumes that preview ID. A repeated commit fails with HTTP 409, and the transaction rolls back without creating another conversion or batch. The database unique index is the final replay guard; the HMAC token alone is not treated as one-time storage.
+
+### Conversion idempotency and transitions
+
+The database uniqueness key `(program_id, external_conversion_ref)` is the conversion-level idempotency boundary.
 
 - First import inserts the partner event.
-- Re-importing the same event must not create a duplicate.
-- A later partner status may update an earlier status under the importer policy: pending → pending/approved/rejected/cancelled; approved → cancelled; rejected and cancelled are terminal.
-- A terminal state must not silently revert to pending or another state.
-- A cancellation/reversal after approval is retained as a distinct auditable state transition.
-- Changes to amount, currency, offer, or occurrence time are accepted only while the prior state is pending. An approved → cancelled transition may change only the status; if the cancellation row also changes commission values, offer, or occurrence time, quarantine it. Every accepted change records previous and new values in the append-only event ledger.
-- Program-level row locking serializes imports for the same programme; the unique `(program_id, external_conversion_ref)` constraint remains the final idempotency guard.
+- Re-importing identical values is counted as a duplicate.
+- Conflicting values for an existing reference are quarantined unless the documented transition policy permits the change.
+- Allowed transitions: pending → pending/approved/rejected/cancelled; approved → cancelled; rejected and cancelled are terminal.
+- Changes to amount, currency, offer, or occurrence time are accepted only while the prior state is pending.
+- An approved → cancelled transition may change status only. Any simultaneous economic, offer, or occurrence-time change is quarantined.
+- Every accepted update records previous and new values in the append-only event ledger.
+- Program-level row locking serializes imports for the same programme; unique constraints remain the final idempotency guards.
 
-The persistence service is exposed only through an authenticated two-phase admin flow. Preview requests perform SELECT-only validation and return a five-minute HMAC-signed token bound to the authenticated actor, programme, preview ID, normalized rows, and SHA-256 checksum. The commit endpoint accepts only that signed token plus confirm: true; it does not accept replacement row data. Tokens are rejected when altered, expired, or presented by another actor.\n\nA unique database index on affiliate_import_batches.preview_id makes each preview ID one-time. The batch insert and conversion writes occur in one transaction, so a replay fails without partial writes. The signing key must be configured as AFFILIATE_IMPORT_SIGNING_SECRET with at least 32 random bytes; without it, previews remain read-only and the commit endpoint is disabled. The key must be stored as a runtime secret, not committed to Git.
+## 5. Batch processing and audit
 
-## 5. Batch processing requirements
+The import service validates the full normalized batch before opening its transaction. The transaction locks the approved programme, validates offer ownership, creates an import batch, processes conversion rows, appends audit events, and updates counters. A failure rolls back the transaction.
 
-The future importer must:
-1. authenticate an administrator and enforce same-origin JSON requests;
-2. validate the whole file before writing any rows;
-3. reject oversized files, too many rows, invalid encodings, unknown programmes, unknown offers, duplicate IDs with conflicting values, and invalid dates;
-4. generate a batch reference server-side and persist source filename (sanitized), source checksum, adapter/version, import timestamp, and row-level outcome;
-5. use a database transaction for all-or-nothing batch writes, serialize programme imports, and apply the documented status-transition policy;
-6. return inserted, updated, duplicate, quarantined, and rejected counts without exposing raw partner data;
-7. never enable or publish offers as a side effect.
+The import-batch table records programme, adapter key/version, source checksum, sanitized source label, row counters, actor, and timestamp. The conversion event ledger records conversion and batch references, row number, event key, previous/new status and amount/currency, actor, and timestamp.
 
-## 6. Required audit schema
+Database triggers reject UPDATE, DELETE, and TRUNCATE against the event ledger. PostgreSQL superusers/table owners can still bypass or disable triggers; production database roles must therefore follow least-privilege practices.
 
-The import-batch table must contain:
-- UUID primary key;
-- programme foreign key;
-- adapter key and version;
-- source checksum;
-- sanitized source label;
-- row counts by outcome;
-- actor identifier;
-- created timestamp.
+The importer does not store raw partner payloads or customer personal data. It does not enable or publish affiliate offers as a side effect.
 
-The append-only conversion event table must contain:
-- conversion foreign key;
-- previous and new status;
-- previous and new amount/currency where applicable;
-- source batch foreign key;
-- event timestamp and actor;
-- unique partner event/version key where available.
+## 6. Verification evidence
 
-The existing `import_batch_ref` field is not sufficient audit evidence by itself.
+The GitHub Actions run for commit `9b10edfa16173bdc1703416bdf8b91172f535610` completed successfully:
+
+- 138 automated tests passed;
+- 0 tests failed;
+- PostgreSQL integration test passed;
+- JavaScript syntax check passed;
+- source build passed.
+
+The integration suite verifies transaction persistence, preview replay rejection, and the append-only audit trigger behavior. These are automated test results, not evidence of a production deployment or real partner conversions.
 
 ## 7. Release gates
 
-Live imports remain disabled until:
+Do not treat the feature as production-ready until all of the following are complete:
+
 - a partner programme is approved and its reporting terms are checked;
-- one real export sample has been inspected (secrets and personal data redacted);
-- a versioned adapter and synthetic fixture tests exist;
-- batch and event-ledger migrations are reviewed and backed up;
-- transaction and rollback tests pass;
-- an administrator has reviewed the preview before commit.
+- a real partner export sample has been inspected with secrets and personal data redacted;
+- a versioned partner-specific adapter and synthetic fixture tests exist;
+- database migrations 004–006 have been reviewed against the target schema and a backup/restore path has been verified;
+- the production signing secret is generated, stored, and rotated through secure runtime configuration;
+- production database credentials use least privilege and the production environment is separately verified;
+- an administrator has reviewed each preview and explicitly confirmed each commit.
+
+No production migration, live partner import, offer publication, or public deployment is authorized by this specification.
 
 ## 8. Explicit non-goals
 
 - No scraping of partner dashboards.
-- No storing consumer personal data.
-- No auto-approval of partner events.
-- No automatic partner status assumptions.
-- No live imports, external account access, database migration, or deployment as part of this contract.
+- No importing consumer personal data.
+- No automatic partner or conversion approval.
+- No assumptions about partner approval, destination URLs, commissions, or revenue.
+- No automatic enabling or publishing of offers.
+- No live imports or production database changes without separate review and authorization.
