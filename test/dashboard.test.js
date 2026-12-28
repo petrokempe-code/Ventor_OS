@@ -932,3 +932,16 @@ test("legal information drafts are served publicly but remain explicitly non-ind
     }
   });
 });
+
+
+test("all public affiliate pages link to the imprint and privacy drafts", async () => {
+  await withServer({ pool: null }, async (baseUrl) => {
+    for (const path of ["/sparen", "/stromvergleich", "/gasvergleich", "/dsl-vergleich", "/kostenrechner"]) {
+      const response = await fetch(`${baseUrl}${path}`);
+      assert.equal(response.status, 200, path);
+      const html = await response.text();
+      assert.match(html, /href="\/impressum"/, path);
+      assert.match(html, /href="\/datenschutz"/, path);
+    }
+  });
+});
