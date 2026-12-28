@@ -799,3 +799,75 @@ test("affiliate import requires a signed preview and explicit confirmation befor
     assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
   });
 });
+
+
+test("affiliate import commit writes only the signed preview and rejects replay", async () => {
+  const secret = "dashboard-commit-signing-secret-with-at-least-32-bytes";
+  const usedPreviewIds = new Set();
+  const statements = [];
+  const programId = "11111111-1111-4111-8111-111111111111";
+  const batchId = "44444444-4444-4444-8444-444444444444";
+  const pool = {
+    async query(sql, params) {
+      statements.push(sql);
+      if (/FROM affiliate_programs/i.test(sql)) return { rows: [{ id: programId }] };
+      if (/FROM affiliate_conversions/i.test(sql)) return { rows: [] };
+      throw new Error("Unexpected pool query");
+    },
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const compact = sql.replace(/\\s+/g, " ").trim();
+          statements.push(compact);
+          if (compact === "BEGIN" || compact === "COMMIT" || compact === "ROLLBACK") return { rows: [] };
+          if (/SELECT id, status FROM affiliate_programs/.test(compact)) return { rows: [{ id: programId, status: "approved" }] };
+          if (/INSERT INTO affiliate_import_batches/.test(compact)) {
+            const previewId = params[6];
+            if (usedPreviewIds.has(previewId)) {
+              const error = new Error("duplicate preview");
+              error.code = "23505";
+              error.constraint = "affiliate_import_batches_preview_id_key";
+              throw error;
+            }
+            usedPreviewIds.add(previewId);
+            return { rows: [{ id: batchId }] };
+          }
+          if (/INSERT INTO affiliate_conversions/.test(compact)) {
+            return { rows: [{ id: "conversion-1", program_id: params[0], offer_id: params[1],
+              external_conversion_ref: params[2], status: params[3], commission_amount: params[4],
+              commission_currency: params[5], occurred_at: params[6] }] };
+          }
+          if (/INSERT INTO affiliate_conversion_events/.test(compact) || /UPDATE affiliate_import_batches/.test(compact)) return { rows: [] };
+          throw new Error("Unexpected transaction query: " + compact);
+        },
+        release() {}
+      };
+    }
+  };
+  await withServer({ pool, importSigningSecret: secret }, async (baseUrl, cookie) => {
+    const previewResponse = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ programId, rows: [{
+        programId, externalConversionRef: "commit-flow-1", status: "pending",
+        amount: "12.50", currency: "EUR", occurredAt: "2026-12-01T10:00:00.000Z"
+      }] })
+    });
+    const preview = await previewResponse.json();
+    assert.equal(preview.commitAvailable, true);
+
+    const commit = () => fetch(`${baseUrl}/api/affiliate/import/commit`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ previewToken: preview.previewToken, confirm: true })
+    });
+    const first = await commit();
+    assert.equal(first.status, 200);
+    const result = await first.json();
+    assert.equal(result.writePerformed, true);
+    assert.equal(result.counts.inserted, 1);
+
+    const replay = await commit();
+    assert.equal(replay.status, 409);
+    assert.match((await replay.json()).error, /bereits verwendet/);
+    assert.equal(statements.filter((sql) => /INSERT INTO affiliate_conversions/.test(sql)).length, 1);
+  });
+});
