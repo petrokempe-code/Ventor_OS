@@ -39,11 +39,12 @@ function isAllowedTransition(existing, row) {
  */
 export async function importAffiliateBatch({
   pool, programId, adapterKey, adapterVersion, sourceChecksum,
-  sourceLabel, actorId, rows
+  sourceLabel, actorId, rows, previewId = null
 }) {
   if (!UUID.test(programId ?? "")) throw new TypeError("programId must be a UUID");
   if (!Array.isArray(rows) || rows.length > 500) throw new TypeError("rows must be an array of at most 500 rows");
   if (!CHECKSUM.test(sourceChecksum ?? "")) throw new TypeError("sourceChecksum must be a lowercase SHA-256 checksum");
+  if (previewId !== null && !UUID.test(previewId)) throw new TypeError("previewId must be a UUID");
 
   const metadata = {
     adapterKey: requireText(adapterKey, "adapterKey", 80),
@@ -102,8 +103,8 @@ export async function importAffiliateBatch({
     }
 
     const batch = await client.query(
-      "INSERT INTO affiliate_import_batches (program_id, adapter_key, adapter_version, source_checksum, source_label, actor_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
-      [programId, metadata.adapterKey, metadata.adapterVersion, sourceChecksum, metadata.sourceLabel, metadata.actorId]
+      "INSERT INTO affiliate_import_batches (program_id, adapter_key, adapter_version, source_checksum, source_label, actor_id, preview_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+      [programId, metadata.adapterKey, metadata.adapterVersion, sourceChecksum, metadata.sourceLabel, metadata.actorId, previewId]
     );
     const batchId = batch.rows[0]?.id;
     if (!batchId) throw new Error("Affiliate import batch could not be created");
