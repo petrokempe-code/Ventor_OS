@@ -1,7 +1,7 @@
 # Affiliate Conversion Import — Implementation Contract
 
 **Module:** VENTURE OS / Affiliate Savings Engine  
-**Status:** Draft implementation contract; preview validator and isolated transactional import service implemented; partner adapters and route integration pending  
+**Status:** Draft implementation contract; read-only preview API, signed preview approval, explicit commit endpoint, transactional import service, PostgreSQL integration tests, and replay protection implemented; partner-specific adapters and production configuration remain release gates  
 **Date:** 2026-12-27
 
 ## 1. Purpose
@@ -50,7 +50,7 @@ The database uniqueness key `(program_id, external_conversion_ref)` is the inten
 - Changes to amount, currency, offer, or occurrence time are accepted only while the prior state is pending. An approved → cancelled transition may change only the status; if the cancellation row also changes commission values, offer, or occurrence time, quarantine it. Every accepted change records previous and new values in the append-only event ledger.
 - Program-level row locking serializes imports for the same programme; the unique `(program_id, external_conversion_ref)` constraint remains the final idempotency guard.
 
-The persistence service is implemented as an isolated module and tested with a fake PostgreSQL client. It is not yet exposed by an API route. Do not enable live imports until real-database integration tests, partner-specific adapters, preview-to-commit binding, and the remaining release gates are complete.
+The persistence service is exposed only through an authenticated two-phase admin flow. Preview requests perform SELECT-only validation and return a five-minute HMAC-signed token bound to the authenticated actor, programme, preview ID, normalized rows, and SHA-256 checksum. The commit endpoint accepts only that signed token plus confirm: true; it does not accept replacement row data. Tokens are rejected when altered, expired, or presented by another actor.\n\nA unique database index on affiliate_import_batches.preview_id makes each preview ID one-time. The batch insert and conversion writes occur in one transaction, so a replay fails without partial writes. The signing key must be configured as AFFILIATE_IMPORT_SIGNING_SECRET with at least 32 random bytes; without it, previews remain read-only and the commit endpoint is disabled. The key must be stored as a runtime secret, not committed to Git.
 
 ## 5. Batch processing requirements
 
