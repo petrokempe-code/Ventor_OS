@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const money = (rows) => rows.length ? rows.map((row) => new Intl.NumberFormat("de-DE", { style: "currency", currency: row.currency }).format(Number(row.amount || 0))).join(" · ") : "0,00 €";
 const safeText = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 let latest = { programs: [], offers: [] };
+let pendingImportToken = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, { credentials: "same-origin", ...options, headers: { ...(options.body ? { "content-type": "application/json" } : {}), ...(options.headers || {}) } });
@@ -85,6 +86,8 @@ $("import-preview-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   $("import-message").textContent = "Vorschau wird geprüft …";
   $("import-result").textContent = "";
+  pendingImportToken = null;
+  $("import-commit").hidden = true;
   try {
     const rows = JSON.parse($("i-rows").value);
     if (!Array.isArray(rows)) throw new Error("Das JSON muss ein Array von Conversion-Zeilen sein.");
@@ -92,11 +95,43 @@ $("import-preview-form").addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify({ programId: $("i-program").value, rows })
     });
-    $("import-result").textContent = JSON.stringify(preview, null, 2);
-    $("import-message").textContent = "Vorschau abgeschlossen. Es wurden keine Datensätze gespeichert.";
+    pendingImportToken = preview.previewToken || null;
+    const { previewToken, ...displayPreview } = preview;
+    $("import-result").textContent = JSON.stringify(displayPreview, null, 2);
+    $("import-commit").hidden = !preview.commitAvailable;
+    $("import-message").textContent = preview.commitAvailable
+      ? "Vorschau abgeschlossen. Noch keine Daten gespeichert. Die Freigabe ist 5 Minuten gültig."
+      : "Vorschau abgeschlossen. Keine Importfreigabe konfiguriert; es wurden keine Daten gespeichert.";
   } catch (error) {
     $("import-message").textContent = error instanceof SyntaxError
       ? "Ungültiges JSON. Bitte Syntax prüfen."
       : error.message;
+  }
+});
+
+
+$("import-commit").addEventListener("click", async () => {
+  if (!pendingImportToken) {
+    $("import-message").textContent = "Keine gültige Vorschau-Freigabe vorhanden. Bitte erneut prüfen.";
+    return;
+  }
+  const confirmed = window.confirm("Import verbindlich ausführen? Die geprüften Conversion-Daten werden jetzt in die Datenbank übernommen. Diese Aktion kann nicht durch erneutes Klicken rückgängig gemacht werden.");
+  if (!confirmed) return;
+  $("import-commit").disabled = true;
+  $("import-message").textContent = "Import wird verbindlich ausgeführt …";
+  try {
+    const result = await api("/api/affiliate/import/commit", {
+      method: "POST",
+      body: JSON.stringify({ previewToken: pendingImportToken, confirm: true })
+    });
+    pendingImportToken = null;
+    $("import-commit").hidden = true;
+    $("import-result").textContent = JSON.stringify(result, null, 2);
+    $("import-message").textContent = "Import abgeschlossen. Batch-ID: " + result.batchId;
+    await refresh();
+  } catch (error) {
+    $("import-message").textContent = error.message;
+  } finally {
+    $("import-commit").disabled = false;
   }
 });
