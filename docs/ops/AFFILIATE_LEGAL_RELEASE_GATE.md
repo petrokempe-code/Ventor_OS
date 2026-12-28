@@ -56,6 +56,7 @@ Diese Beobachtungen beschreiben den Anwendungscode, nicht automatisch die gesamt
 
 ## Technische Veröffentlichungssperren
 
+- [ ] Route- und Footer-Tests für Impressum/Datenschutz müssen erfolgreich sein.
 - [ ] Entwurfsbanner entfernen erst nach vollständiger Prüfung und Freigabe.
 - [ ] `noindex, nofollow` nur nach separater SEO-/Release-Prüfung ändern.
 - [ ] Kein Partnerangebot aktivieren, solange Partnerfreigabe, Konditionen, Tracking-URL und Datenschutzinformationen nicht dokumentiert sind.
