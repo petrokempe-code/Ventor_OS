@@ -45,7 +45,13 @@ npm install
 cp .env.example .env
 ```
 
-Edit `.env` and set a unique `DASHBOARD_USERNAME` and a random `DASHBOARD_PASSWORD` with at least 12 characters. Keep this file private; it is ignored by Git. Do not reuse a database password as the dashboard password.
+Edit `.env` and set a unique `DASHBOARD_USERNAME`, a random `DASHBOARD_PASSWORD` with at least 12 characters, and a unique `AFFILIATE_IMPORT_SIGNING_SECRET` with at least 32 random bytes. Generate the signing secret with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Keep this file private; it is ignored by Git. Never reuse database or dashboard credentials as the signing secret.
 
 ```bash
 npm test
@@ -56,20 +62,29 @@ npm run start
 
 Open `http://127.0.0.1:3000` and sign in. The dashboard can run without a database; in that case, portfolio counts remain unavailable.
 
-To connect Neon, set `DATABASE_URL` to a rotated, least-privilege TLS-enabled connection string. Before applying schema changes, verify the target database and backup/restore path:
+To connect Neon, set `DATABASE_URL` to a rotated, least-privilege TLS-enabled connection string. Before applying schema changes, verify the target database and backup/restore path. The migration runner defaults to a dry run and does not open a database connection:
 
 ```bash
+# List migrations only; no database changes
 npm run migrate
+
+# Apply only after reviewing the SQL, confirming a backup, and authorizing the target
+npm run migrate -- --apply
+
+# Verify the resulting database state
+npm run db:verify
 ```
 
-Do not run migrations against production without an explicit review. See [Database Setup](docs/DATABASE.md).
+Do not run `--apply` against production without an explicit review and authorization. See [Database Setup](docs/DATABASE.md) and the [Affiliate Release Runbook](docs/ops/AFFILIATE_RELEASE_RUNBOOK.md).
 
 ## Safety
 
 - Internal tasks may be planned as ready.
 - External, financial, production, and destructive tasks remain pending human approval.
 - Approval decisions and task changes are recorded transactionally.
-- Audit events are protected against UPDATE and DELETE by a database trigger.
+- Audit events are protected against UPDATE, DELETE, and TRUNCATE by database triggers.
+- Affiliate conversion imports use a signed five-minute preview bound to the authenticated owner. A separate explicit confirmation is required to commit.
+- Preview IDs are unique in the database, preventing replay of a committed preview. Configure `AFFILIATE_IMPORT_SIGNING_SECRET` before enabling commits.
 - Dashboard data APIs require an authenticated session.
 - Session cookies are HttpOnly and SameSite=Strict; Secure is enabled in production.
 - The dashboard binds to localhost by default.

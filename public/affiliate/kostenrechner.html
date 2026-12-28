@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Berechne deine jährlichen Strom- oder Gaskosten aus Verbrauch, Arbeitspreis und Grundpreis. Kostenloser Rechner ohne Datenupload.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#102b48">
+  <title>Kostenrechner für Strom und Gas | clever sparen</title>
+  <link rel="stylesheet" href="/affiliate.css">
+  <script src="/savings-calculator.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/sparen" aria-label="clever sparen Startseite"><span class="brand-mark">€</span> clever<span>sparen</span></a>
+    <nav aria-label="Hauptnavigation"><a href="/sparen">Startseite</a><a href="/stromvergleich">Strom</a><a href="/gasvergleich">Gas</a><a href="/dsl-vergleich">Internet</a></nav>
+  </header>
+  <main>
+    <section class="hero calculator-hero">
+      <div class="hero-copy">
+        <p class="eyebrow">KOSTENLOSER RECHNER · LOKAL IM BROWSER</p>
+        <h1>Strom- und Gaskosten <em>selbst berechnen.</em></h1>
+        <p class="intro">Vergleiche zwei Tarife anhand deines Jahresverbrauchs. Der Rechner berücksichtigt Arbeitspreis und Grundpreis – ohne deine Eingaben an einen Server zu senden.</p>
+        <p class="microcopy">Schätzung auf Basis deiner Eingaben · Keine Tarifempfehlung oder garantierte Ersparnis</p>
+      </div>
+      <aside class="hero-panel"><p class="panel-kicker">DIE FORMEL</p><h2 class="formula-title">Jahreskosten</h2><p class="formula">Verbrauch × Arbeitspreis + 12 × monatlicher Grundpreis</p><div class="panel-foot">Nutze Bruttopreise aus den Tarifunterlagen und denselben Abrechnungszeitraum.</div></aside>
+    </section>
+    <section class="calculator-section" aria-labelledby="calculator-title">
+      <div class="section-heading"><p class="eyebrow">DEIN TARIFVERGLEICH</p><h2 id="calculator-title">Zwei Tarife gegenüberstellen</h2><p>Trage die Werte aus deinen aktuellen Vertragsunterlagen und dem Vergleichsangebot ein.</p></div>
+      <form id="savings-calculator" class="calculator-card">
+        <div class="management-form"><label for="energy-type">Energieart</label><select id="energy-type" name="energyType"><option value="Strom">Strom</option><option value="Gas">Gas</option></select></div>
+        <div class="calculator-grid">
+          <fieldset><legend>Dein bisheriger Tarif</legend>
+            <label for="annual-consumption">Jahresverbrauch (kWh)</label><input id="annual-consumption" name="annualConsumption" type="number" min="1" max="1000000" step="1" value="3500" required>
+            <label for="current-unit-price">Arbeitspreis (Cent/kWh)</label><input id="current-unit-price" name="currentUnitPrice" type="number" min="0" max="10000" step="0.01" value="35" required>
+            <label for="current-base-price">Grundpreis (€/Monat)</label><input id="current-base-price" name="currentBasePrice" type="number" min="0" max="10000" step="0.01" value="15" required>
+          </fieldset>
+          <fieldset><legend>Neuer Vergleichstarif</legend>
+            <label for="new-unit-price">Arbeitspreis (Cent/kWh)</label><input id="new-unit-price" name="newUnitPrice" type="number" min="0" max="10000" step="0.01" value="30" required>
+            <label for="new-base-price">Grundpreis (€/Monat)</label><input id="new-base-price" name="newBasePrice" type="number" min="0" max="10000" step="0.01" value="18" required>
+            <label for="one-time-costs">Einmalige Kosten (€, optional)</label><input id="one-time-costs" name="oneTimeCosts" type="number" min="0" max="100000" step="0.01" value="0">
+          </fieldset>
+        </div>
+        <button class="primary-button calculator-submit" type="submit">Jahreskosten berechnen <span aria-hidden="true">→</span></button>
+        <p class="calculator-error" id="calculator-error" role="alert" aria-live="polite"></p>
+        <section class="calculator-results" id="calculator-results" aria-live="polite" hidden>
+          <h3>Dein Ergebnis</h3>
+          <div class="result-grid"><article><span>Bisheriger Tarif</span><strong id="current-annual-cost">—</strong></article><article><span>Neuer Tarif inkl. Einmalkosten</span><strong id="new-annual-cost">—</strong></article><article class="result-highlight"><span>Differenz im ersten Jahr</span><strong id="annual-difference">—</strong><small id="difference-label"></small></article></div>
+          <p class="result-note" id="result-note"></p>
+        </section>
+      </form>
+    </section>
+    <section class="offers calculator-faq" aria-labelledby="faq-title">
+      <div class="section-heading"><p class="eyebrow">HÄUFIGE FRAGEN</p><h2 id="faq-title">Strom- und Gaskosten richtig berechnen</h2><p>Die wichtigsten Begriffe und Rechenschritte für einen nachvollziehbaren Tarifvergleich.</p></div>
+      <div class="offer-grid">
+        <article class="offer-card"><h3>Wie berechne ich meine jährlichen Stromkosten?</h3><p>Multipliziere deinen Jahresverbrauch in Kilowattstunden mit dem Arbeitspreis pro Kilowattstunde und addiere zwölf monatliche Grundpreise. Achte darauf, dass du Bruttopreise und denselben Abrechnungszeitraum verwendest.</p></article>
+        <article class="offer-card"><h3>Was ist der Unterschied zwischen Arbeitspreis und Grundpreis?</h3><p>Der Arbeitspreis hängt von deinem Verbrauch ab. Der Grundpreis ist ein fixer Betrag, der unabhängig von den verbrauchten Kilowattstunden anfällt. Für einen fairen Vergleich gehören beide Bestandteile in die Rechnung.</p></article>
+        <article class="offer-card"><h3>Ist der monatliche Abschlag der tatsächliche Tarifpreis?</h3><p>Nein. Ein Abschlag ist eine Vorauszahlung auf die erwarteten Kosten. Die tatsächlichen Kosten ergeben sich aus dem abgerechneten Verbrauch und den vertraglichen Preisbestandteilen.</p></article>
+        <article class="offer-card"><h3>Wie berücksichtige ich einen Neukundenbonus?</h3><p>Prüfe zuerst die Bedingungen, den Auszahlungszeitpunkt und ob der Bonus nur einmalig gilt. Vergleiche die laufenden Jahreskosten getrennt vom Bonus und rechne den Bonus nur dann ein, wenn du die Voraussetzungen voraussichtlich erfüllst.</p></article>
+        <article class="offer-card"><h3>Warum können die tatsächlichen Kosten abweichen?</h3><p>Verbrauch, Preisänderungen, Steuern, Umlagen, Boni und Vertragsbedingungen können das Ergebnis beeinflussen. Der Rechner verwendet ausschließlich die Werte, die du eingibst, und ersetzt keine Prüfung des Preisblatts.</p></article>
+        <article class="offer-card"><h3>Werden meine Verbrauchsdaten gespeichert?</h3><p>Die Berechnung läuft lokal in deinem Browser. Das Rechner-Skript sendet die eingegebenen Verbrauchs- und Tarifwerte nicht an diesen Server.</p></article>
+      </div>
+    </section>
+    <section class="method calculator-method"><div><p class="eyebrow">WICHTIG</p><h2>Was der Rechner nicht berücksichtigt</h2></div><div class="method-copy"><p>Steuern und Umlagen sind nur enthalten, soweit sie bereits in deinen eingegebenen Bruttopreisen stecken. Boni, Preisgarantien, Preisänderungen, Verbrauchsschwankungen, Abschläge und Kündigungsfristen werden nicht automatisch berücksichtigt.</p><p>Prüfe deshalb immer das vollständige Preisblatt und die Vertragsbedingungen. Ein niedriger rechnerischer Wert ist keine Garantie für einen günstigeren oder passenden Vertrag.</p><a class="text-link" href="/stromvergleich">Strom-Ratgeber lesen →</a> · <a class="text-link" href="/gasvergleich">Gas-Ratgeber lesen →</a></div></section>
+  </main>
+  <footer><a class="brand" href="/sparen"><span class="brand-mark">€</span> clever<span>sparen</span></a><p>Informationsprototyp – keine Tarifvermittlung und keine garantierte Ersparnis.</p><div class="footer-links"><a href="/sparen#prinzip">Affiliate-Hinweis</a><a href="/sparen">Startseite</a></div><small>Vor Veröffentlichung Impressum, Datenschutz und rechtliche Pflichtangaben ergänzen.</small></footer>
+</body>
+</html>

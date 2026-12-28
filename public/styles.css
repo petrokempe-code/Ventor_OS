@@ -32,3 +32,16 @@
 .approval-actions button{font-size:10px;padding:6px 9px}
 .danger-button{border-color:#74433e;color:#ffb1a6}
 @media(max-width:700px){.management-form{padding:12px}}
+
+.affiliate-admin-main{max-width:1180px;margin:0 auto;padding:32px 24px}
+.affiliate-admin-topbar{padding:0 0 24px;min-height:auto}
+.affiliate-admin-topbar h1{margin-bottom:8px}
+.affiliate-admin-topbar p:not(.eyebrow){color:var(--muted);font-size:12px}
+.affiliate-admin-main .section{margin-top:24px}
+.affiliate-admin-main .lower-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.affiliate-admin-main .record-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.affiliate-admin-main .record-item div{display:grid;gap:4px;min-width:0}
+.affiliate-admin-main .record-item strong{font-size:12px;overflow-wrap:anywhere}
+.affiliate-admin-main .record-item small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:850px){.affiliate-admin-main .lower-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.affiliate-admin-main{padding:20px 14px}.affiliate-admin-main .lower-grid{grid-template-columns:1fr}.affiliate-admin-topbar{align-items:flex-start;gap:15px;flex-direction:column}}
