@@ -747,3 +747,55 @@ test("affiliate import preview classifies existing partner conversions without w
     assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
   });
 });
+
+
+test("affiliate import requires a signed preview and explicit confirmation before any database write", async () => {
+  const calls = [];
+  const secret = "dashboard-test-signing-secret-with-at-least-32-bytes";
+  const pool = {
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (/FROM affiliate_programs/i.test(sql)) return { rows: [{ id: params[0] }] };
+      if (/FROM affiliate_conversions/i.test(sql)) return { rows: [] };
+      throw new Error("Unexpected query");
+    },
+    async connect() {
+      throw new Error("Import transaction must not start for an unconfirmed or tampered token");
+    }
+  };
+  const programId = "11111111-1111-4111-8111-111111111111";
+  await withServer({ pool, importSigningSecret: secret }, async (baseUrl, cookie) => {
+    const previewResponse = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ programId, rows: [{
+        programId, externalConversionRef: "signed-preview-row", status: "pending",
+        amount: "12.50", currency: "EUR", occurredAt: "2026-12-01T10:00:00.000Z"
+      }] })
+    });
+    assert.equal(previewResponse.status, 200);
+    const preview = await previewResponse.json();
+    assert.equal(preview.writePerformed, false);
+    assert.equal(preview.commitAvailable, true);
+    assert.equal(typeof preview.previewToken, "string");
+    assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
+
+    const unconfirmed = await fetch(`${baseUrl}/api/affiliate/import/commit`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ previewToken: preview.previewToken, confirm: false })
+    });
+    assert.equal(unconfirmed.status, 400);
+
+    const [payload, signature] = preview.previewToken.split(".");
+    const tampered = Buffer.from(JSON.stringify({
+      ...JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
+      preview: { ...JSON.parse(Buffer.from(payload, "base64url").toString("utf8")).preview, actorId: "attacker" }
+    })).toString("base64url") + "." + signature;
+    const rejected = await fetch(`${baseUrl}/api/affiliate/import/commit`, {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ previewToken: tampered, confirm: true })
+    });
+    assert.equal(rejected.status, 400);
+    assert.equal(calls.some((call) => /INSERT|UPDATE|DELETE/i.test(call.sql)), false);
+  });
+});
