@@ -90,10 +90,89 @@ function sameOrigin(request) {
   }
 }
 
-export function createDashboardServer({ pool = null, sessions = null, loginLimiter = createLoginRateLimiter(), importSigningSecret = process.env.AFFILIATE_IMPORT_SIGNING_SECRET ?? null } = {}) {
+export function createDashboardServer({ pool = null, sessions = null, loginLimiter = createLoginRateLimiter(), identityAuth = null, importSigningSecret = process.env.AFFILIATE_IMPORT_SIGNING_SECRET ?? null } = {}) {
   return createServer(async (request, response) => {
     const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
     const cookieHeader = request.headers.cookie ?? "";
+    if (pathname === "/api/identity/login" && request.method === "POST") {
+      if (!identityAuth?.authentication || typeof identityAuth.authentication.authenticate !== "function" ||
+          !identityAuth?.sessions || typeof identityAuth.sessions.authenticate !== "function" ||
+          typeof identityAuth.sessions.clearCookie !== "function") {
+        sendJson(response, 503, { error: "Identity authentication is not configured." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      if (!request.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+        sendJson(response, 415, { error: "Content-Type must be application/json." });
+        return;
+      }
+      const limiter = identityAuth.loginLimiter ?? loginLimiter;
+      const rateLimitKey = typeof identityAuth.getRateLimitKey === "function"
+        ? identityAuth.getRateLimitKey(request)
+        : request.socket.remoteAddress ?? "unknown";
+      const rateLimit = limiter.check(rateLimitKey);
+      if (!rateLimit.allowed) {
+        sendJson(response, 429, { error: "Too many login attempts. Try again later." }, {
+          "retry-after": String(rateLimit.retryAfterSeconds)
+        });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request);
+        const issued = await identityAuth.authentication.authenticate({
+          email: body.email,
+          password: body.password,
+          rateLimitKey
+        });
+        if (!issued || typeof issued.cookie !== "string") {
+          limiter.recordFailure(rateLimitKey);
+          sendJson(response, 401, { error: "Invalid email or password." });
+          return;
+        }
+        limiter.reset(rateLimitKey);
+        sendJson(response, 200, { ok: true }, { "set-cookie": issued.cookie });
+      } catch {
+        sendJson(response, 503, { error: "Identity authentication is temporarily unavailable." });
+      }
+      return;
+    }
+
+    if (pathname === "/api/identity/session" && request.method === "GET") {
+      if (!identityAuth?.sessions || typeof identityAuth.sessions.authenticate !== "function") {
+        sendJson(response, 503, { error: "Identity sessions are not configured." });
+        return;
+      }
+      try {
+        const actor = await identityAuth.sessions.authenticate(cookieHeader);
+        sendJson(response, 200, { authenticated: Boolean(actor) });
+      } catch {
+        sendJson(response, 503, { error: "Identity session status is temporarily unavailable." });
+      }
+      return;
+    }
+
+    if (pathname === "/api/identity/logout" && request.method === "POST") {
+      if (!identityAuth?.sessions || typeof identityAuth.sessions.revoke !== "function" ||
+          typeof identityAuth.sessions.clearCookie !== "function") {
+        sendJson(response, 503, { error: "Identity sessions are not configured." });
+        return;
+      }
+      if (!sameOrigin(request)) {
+        sendJson(response, 403, { error: "Request origin is not allowed." });
+        return;
+      }
+      try {
+        await identityAuth.sessions.revoke(cookieHeader);
+        sendJson(response, 200, { ok: true }, { "set-cookie": identityAuth.sessions.clearCookie() });
+      } catch {
+        sendJson(response, 503, { error: "Identity logout is temporarily unavailable." });
+      }
+      return;
+    }
+
 
     if (pathname === "/api/login" && request.method === "POST") {
       if (!sessions) {
