@@ -27,7 +27,8 @@ test("PostgreSQL persists affiliate imports atomically and enforces the immutabl
       "001_initial_schema.sql",
       "003_affiliate_revenue.sql",
       "004_affiliate_import_audit.sql",
-      "005_affiliate_audit_immutability.sql"
+      "005_affiliate_audit_immutability.sql",
+      "006_affiliate_preview_commit_idempotency.sql"
     ]) {
       const sql = await readFile(new URL(`../migrations/${file}`, import.meta.url), "utf8");
       await scoped.query(sql);
@@ -49,7 +50,8 @@ test("PostgreSQL persists affiliate imports atomically and enforces the immutabl
       adapterVersion: "1.0.0",
       sourceChecksum: "a".repeat(64),
       sourceLabel: "CI integration fixture",
-      actorId: "ci:test"
+      actorId: "ci:test",
+      previewId: "33333333-3333-4333-8333-333333333333"
     };
     const normalized = {
       programId,
@@ -68,6 +70,10 @@ test("PostgreSQL persists affiliate imports atomically and enforces the immutabl
     assert.deepEqual(inserted.counts, {
       inserted: 1, updated: 0, duplicate: 0, quarantined: 0, rejected: 0
     });
+    await assert.rejects(
+      importAffiliateBatch({ ...metadata, rows: [{ rowNumber: 1, status: "duplicate" }] }),
+      (error) => error?.code === "23505" && error?.constraint === "affiliate_import_batches_preview_id_key"
+    );
 
     const approved = await importAffiliateBatch({
       ...metadata,
