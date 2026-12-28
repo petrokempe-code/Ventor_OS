@@ -4,8 +4,9 @@
 **Module:** affiliate-savings-engine  
 **Market:** Germany (DE)  
 **Initial budget assumption:** €0 cash spend; founder time and free-tier infrastructure only  
-**Status:** MVP specification — implementation not yet verified  
-**Created:** 2026-12-27
+**Status:** MVP implemented and CI-verified on the feature branch; public launch blocked pending legal review, partner acceptance, verified offer data, and production configuration  
+**Created:** 2026-12-27  
+**Implementation status updated:** 2026-12-28
 
 ## 1. Executive decision
 
@@ -97,11 +98,11 @@ Keep the module isolated within VENTURE OS. Suggested boundaries:
 - sources: source URL, checked date, reviewer, and evidence notes;
 - metrics: imported partner reports; no invented conversions or earnings.
 
-Initial implementation should be static/server-rendered content with explicit partner links. Do not store sensitive financial or identity data. Never collect bank credentials, credit applications, or insurance health data.
+Implemented on the current feature branch: German electricity, gas, and DSL guide pages; browser-local savings calculator; admin programme/offer management with pending/inactive safe defaults; public offer feed that fails closed; outbound click redirect with minimal event fields; revenue dashboard based only on database-confirmed values; and a two-phase conversion import with read-only preview, actor-bound five-minute HMAC token, explicit commit confirmation, transaction handling, and database replay protection. Automated CI includes PostgreSQL integration tests.\n\nNot yet implemented: mobile tariff guide, dedicated partner disclosure/methodology/legal pages, partner-specific report adapters, and production deployment/configuration. Do not store sensitive financial or identity data. Never collect bank credentials, credit applications, or insurance health data.
 
 ## 10. Release gates
 
-MVP may be considered ready for public launch only after:
+The code-level MVP is implemented, but public launch is blocked until all of the following are complete:
 1. partner programme acceptance is confirmed for the chosen domain and traffic sources;
 2. all live links and conditions are checked;
 3. Impressum, privacy, cookie/analytics, and affiliate disclosures are reviewed;
@@ -124,4 +125,4 @@ MVP may be considered ready for public launch only after:
 - No US-only offers such as Chime or SoFi for the German audience.
 - No fabricated payout amounts, reviews, comparisons, savings, or partner approvals.
 - No automatic publication of unreviewed financial/insurance content.
-- No production deployment or external account changes in this specification.
+- No production deployment, database migration, partner application, or external account change is authorized by this specification.\n- No revenue or successful partner attribution is claimed until real approved conversion data exists.
