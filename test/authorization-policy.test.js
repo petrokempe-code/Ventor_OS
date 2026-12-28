@@ -39,8 +39,7 @@ test("rejects malformed policy definitions instead of silently broadening access
   assert.throws(() => createAuthorizationPolicy({ rolePermissions: { owner: [1] } }), /non-empty/);
 });
 
-test("does not inherit permissions from object prototypes", () => {
+test("rejects inherited or exotic policy objects", () => {
   const inherited = Object.create({ owner: ["users:manage"] });
-  const policy = createAuthorizationPolicy({ rolePermissions: inherited });
-  assert.equal(policy.authorize({ roles: ["owner"], permission: "users:manage" }), false);
+  assert.throws(() => createAuthorizationPolicy({ rolePermissions: inherited }), /plain object/);
 });
