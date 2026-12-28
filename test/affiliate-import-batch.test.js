@@ -66,8 +66,11 @@ function makePool({ existing = [], failOn = null } = {}) {
 
 test("affiliate batch atomically inserts conversion, audit event, and final batch counters", async () => {
   const pool = makePool();
-  const result = await importAffiliateBatch({ pool, ...metadata, rows: [row()] });
+  const previewId = "33333333-3333-4333-8333-333333333333";
+  const result = await importAffiliateBatch({ pool, ...metadata, previewId, rows: [row()] });
 
+  const batchInsert = pool.calls.find((call) => call.sql.startsWith("INSERT INTO affiliate_import_batches"));
+  assert.equal(batchInsert.params[6], previewId);
   assert.deepEqual(result.counts, { inserted: 1, updated: 0, duplicate: 0, quarantined: 0, rejected: 0 });
   assert.equal(result.writePerformed, true);
   const sql = pool.calls.map((call) => call.sql);
@@ -228,4 +231,14 @@ test("affiliate batch quarantines an approved cancellation that also changes com
   assert.equal(result.counts.quarantined, 1);
   assert.equal(result.counts.updated, 0);
   assert.equal(pool.calls.some((call) => call.sql.startsWith("UPDATE affiliate_conversions")), false);
+});
+
+
+test("affiliate batch rejects malformed preview IDs before opening a database connection", async () => {
+  const pool = makePool();
+  await assert.rejects(
+    importAffiliateBatch({ pool, ...metadata, previewId: "not-a-uuid", rows: [] }),
+    /previewId must be a UUID/
+  );
+  assert.equal(pool.calls.length, 0);
 });
