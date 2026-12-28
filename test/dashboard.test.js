@@ -871,3 +871,43 @@ test("affiliate import commit writes only the signed preview and rejects replay"
     assert.equal(statements.filter((sql) => /INSERT INTO affiliate_conversions/.test(sql)).length, 1);
   });
 });
+
+
+test("affiliate import preview stays read-only and commit is disabled without a signing secret", async () => {
+  const programId = "11111111-1111-4111-8111-111111111111";
+  const queries = [];
+  const pool = {
+    async query(sql, params) {
+      queries.push(sql);
+      if (/FROM affiliate_programs/i.test(sql)) return { rows: [{ id: programId }] };
+      if (/FROM affiliate_conversions/i.test(sql)) return { rows: [] };
+      throw new Error("Unexpected query");
+    },
+    async connect() {
+      throw new Error("A missing signing secret must prevent transaction creation");
+    }
+  };
+  await withServer({ pool, importSigningSecret: null }, async (baseUrl, cookie) => {
+    const previewResponse = await fetch(`${baseUrl}/api/affiliate/import/preview`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ programId, rows: [{
+        programId, externalConversionRef: "secret-not-configured", status: "pending",
+        amount: "3.00", currency: "EUR", occurredAt: "2026-12-01T10:00:00.000Z"
+      }] })
+    });
+    assert.equal(previewResponse.status, 200);
+    const preview = await previewResponse.json();
+    assert.equal(preview.writePerformed, false);
+    assert.equal(preview.commitAvailable, false);
+    assert.equal(preview.previewToken, null);
+
+    const commitResponse = await fetch(`${baseUrl}/api/affiliate/import/commit`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ previewToken: "not-a-token", confirm: true })
+    });
+    assert.equal(commitResponse.status, 503);
+    assert.equal(queries.some((sql) => /INSERT|UPDATE|DELETE/i.test(sql)), false);
+  });
+});
