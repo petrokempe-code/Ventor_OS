@@ -6,7 +6,8 @@ const migrations = [
   { version: "001_initial_schema", file: "001_initial_schema.sql" },
   { version: "003_affiliate_revenue", file: "003_affiliate_revenue.sql" },
   { version: "004_affiliate_import_audit", file: "004_affiliate_import_audit.sql" },
-  { version: "005_affiliate_audit_immutability", file: "005_affiliate_audit_immutability.sql" }
+  { version: "005_affiliate_audit_immutability", file: "005_affiliate_audit_immutability.sql" },
+  { version: "006_affiliate_preview_commit_idempotency", file: "006_affiliate_preview_commit_idempotency.sql" }
 ];
 
 const mode = getMigrationMode(process.argv.slice(2));
