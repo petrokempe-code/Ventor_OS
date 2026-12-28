@@ -8,7 +8,7 @@ const COST = 32_768;
 const BLOCK_SIZE = 8;
 const PARALLELIZATION = 1;
 const MAX_MEMORY = 64 * 1024 * 1024;
-const HASH_PATTERN = /^scrypt\\$32768\\$8\\$1\\$([A-Za-z0-9_-]+)\\$([A-Za-z0-9_-]+)$/;
+const HASH_PATTERN = /^scrypt\$(32768)\$(8)\$(1)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/;
 
 function validatePassword(password) {
   if (typeof password !== "string" || password.length < 12) {
@@ -56,8 +56,8 @@ export async function verifyPassword(password, encodedHash) {
   const match = HASH_PATTERN.exec(encodedHash);
   if (!match) return false;
 
-  const salt = decodeCanonicalBase64Url(match[1]);
-  const expected = decodeCanonicalBase64Url(match[2]);
+  const salt = decodeCanonicalBase64Url(match[4]);
+  const expected = decodeCanonicalBase64Url(match[5]);
   if (!salt || salt.length !== SALT_LENGTH || !expected || expected.length !== KEY_LENGTH) {
     return false;
   }
