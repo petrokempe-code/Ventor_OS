@@ -62,13 +62,20 @@ npm run start
 
 Open `http://127.0.0.1:3000` and sign in. The dashboard can run without a database; in that case, portfolio counts remain unavailable.
 
-To connect Neon, set `DATABASE_URL` to a rotated, least-privilege TLS-enabled connection string. Before applying schema changes, verify the target database and backup/restore path:
+To connect Neon, set `DATABASE_URL` to a rotated, least-privilege TLS-enabled connection string. Before applying schema changes, verify the target database and backup/restore path. The migration runner defaults to a dry run and does not open a database connection:
 
 ```bash
+# List migrations only; no database changes
 npm run migrate
+
+# Apply only after reviewing the SQL, confirming a backup, and authorizing the target
+npm run migrate -- --apply
+
+# Verify the resulting database state
+npm run db:verify
 ```
 
-Do not run migrations against production without an explicit review. See [Database Setup](docs/DATABASE.md).
+Do not run `--apply` against production without an explicit review and authorization. See [Database Setup](docs/DATABASE.md) and the [Affiliate Release Runbook](docs/ops/AFFILIATE_RELEASE_RUNBOOK.md).
 
 ## Safety
 
