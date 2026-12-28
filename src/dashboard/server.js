@@ -120,8 +120,16 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
         });
         return;
       }
+      let body;
       try {
-        const body = await readJsonBody(request);
+        body = await readJsonBody(request);
+      } catch (error) {
+        sendJson(response, error.statusCode ?? 400, {
+          error: error.statusCode === 413 ? "Request body too large." : "Invalid login request."
+        });
+        return;
+      }
+      try {
         const issued = await identityAuth.authentication.authenticate({
           email: body.email,
           password: body.password,
