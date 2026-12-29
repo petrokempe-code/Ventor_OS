@@ -60,3 +60,23 @@ test("PostgreSQL login limiter rejects invalid keys and configuration", () => {
   assert.throws(() => createPostgresLoginRateLimiter({ pool, maxAttempts: 0 }), /maxAttempts/);
   assert.throws(() => createPostgresLoginRateLimiter({ pool, windowMs: 0 }), /windowMs/);
 });
+
+test("PostgreSQL login limiter fails closed on invalid or future window timestamps", async () => {
+  const pool = {
+    async query() {
+      return { rows: [{ failure_count: 2, window_started_at: "invalid-date" }] };
+    }
+  };
+  const limiter = createPostgresLoginRateLimiter({
+    pool,
+    maxAttempts: 2,
+    windowMs: 5000,
+    now: () => new Date("2026-12-29T10:00:00.000Z")
+  });
+  assert.deepEqual(await limiter.check("client"), { allowed: false, retryAfterSeconds: 5 });
+
+  pool.query = async () => ({
+    rows: [{ failure_count: 2, window_started_at: "2026-12-29T10:00:01.000Z" }]
+  });
+  assert.deepEqual(await limiter.check("client"), { allowed: false, retryAfterSeconds: 5 });
+});
