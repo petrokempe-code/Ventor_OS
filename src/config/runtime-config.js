@@ -1,6 +1,6 @@
 import { getDatabaseConfig } from "../db/pool.js";
 
-const DUMMY_HASH_PATTERN = /^scrypt\\$32768\\$8\\$1\\$[A-Za-z0-9_-]{22}\\$[A-Za-z0-9_-]{86}$/;
+const DUMMY_HASH_PATTERN = /^scrypt\$32768\$8\$1\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{86}$/;
 
 export function getRuntimeConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV ?? "development";
