@@ -127,3 +127,35 @@ test("identity logout rejects cross-origin requests", async () => {
     assert.equal(calls.revoke.length, 0);
   });
 });
+
+test("identity login fails closed when no explicit rate limiter is configured", async () => {
+  const { identityAuth, calls } = identityFixture();
+  delete identityAuth.loginLimiter;
+  await withServer(identityAuth, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/identity/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.com", password: "correct horse battery staple" })
+    });
+    assert.equal(response.status, 503);
+    assert.equal(calls.authenticate.length, 0);
+  });
+});
+
+test("identity login fails closed when the persistent rate limiter is unavailable", async () => {
+  const { identityAuth, calls } = identityFixture();
+  identityAuth.loginLimiter = {
+    async check() { throw new Error("database unavailable"); },
+    async recordFailure() {},
+    async reset() {}
+  };
+  await withServer(identityAuth, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/identity/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.com", password: "correct horse battery staple" })
+    });
+    assert.equal(response.status, 503);
+    assert.equal(calls.authenticate.length, 0);
+  });
+});
