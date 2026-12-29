@@ -113,7 +113,13 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
       const rateLimitKey = typeof identityAuth.getRateLimitKey === "function"
         ? identityAuth.getRateLimitKey(request)
         : request.socket.remoteAddress ?? "unknown";
-      const rateLimit = limiter.check(rateLimitKey);
+      let rateLimit;
+      try {
+        rateLimit = await limiter.check(rateLimitKey);
+      } catch {
+        sendJson(response, 503, { error: "Identity login protection is temporarily unavailable." });
+        return;
+      }
       if (!rateLimit.allowed) {
         sendJson(response, 429, { error: "Too many login attempts. Try again later." }, {
           "retry-after": String(rateLimit.retryAfterSeconds)
@@ -136,11 +142,11 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
           rateLimitKey
         });
         if (!issued || typeof issued.cookie !== "string") {
-          limiter.recordFailure(rateLimitKey);
+          await limiter.recordFailure(rateLimitKey);
           sendJson(response, 401, { error: "Invalid email or password." });
           return;
         }
-        limiter.reset(rateLimitKey);
+        await limiter.reset(rateLimitKey);
         sendJson(response, 200, { ok: true }, { "set-cookie": issued.cookie });
       } catch {
         sendJson(response, 503, { error: "Identity authentication is temporarily unavailable." });
