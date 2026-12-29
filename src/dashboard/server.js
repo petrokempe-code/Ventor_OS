@@ -97,7 +97,11 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
     if (pathname === "/api/identity/login" && request.method === "POST") {
       if (!identityAuth?.authentication || typeof identityAuth.authentication.authenticate !== "function" ||
           !identityAuth?.sessions || typeof identityAuth.sessions.authenticate !== "function" ||
-          typeof identityAuth.sessions.clearCookie !== "function") {
+          typeof identityAuth.sessions.clearCookie !== "function" ||
+          !identityAuth?.loginLimiter ||
+          typeof identityAuth.loginLimiter.check !== "function" ||
+          typeof identityAuth.loginLimiter.recordFailure !== "function" ||
+          typeof identityAuth.loginLimiter.reset !== "function") {
         sendJson(response, 503, { error: "Identity authentication is not configured." });
         return;
       }
@@ -109,7 +113,7 @@ export function createDashboardServer({ pool = null, sessions = null, loginLimit
         sendJson(response, 415, { error: "Content-Type must be application/json." });
         return;
       }
-      const limiter = identityAuth.loginLimiter ?? loginLimiter;
+      const limiter = identityAuth.loginLimiter;
       const rateLimitKey = typeof identityAuth.getRateLimitKey === "function"
         ? identityAuth.getRateLimitKey(request)
         : request.socket.remoteAddress ?? "unknown";
