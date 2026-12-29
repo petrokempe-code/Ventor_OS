@@ -22,3 +22,12 @@ test("migration runner uses a ledger, advisory lock, and explicit DATABASE_URL p
   assert.match(runner, /pg_advisory_xact_lock/);
   assert.match(runner, /createDatabasePool/);
 });
+
+const loginRateLimitSchema = await readFile(new URL("../migrations/007_login_rate_limits.sql", import.meta.url), "utf8");
+
+test("login rate-limit schema stores only keyed digests and supports expiry", () => {
+  assert.match(loginRateLimitSchema, /key_hash char\(64\) PRIMARY KEY/);
+  assert.match(loginRateLimitSchema, /blocked_until timestamptz/);
+  assert.match(loginRateLimitSchema, /failures integer NOT NULL CHECK \(failures > 0\)/);
+  assert.match(runner, /007_login_rate_limits/);
+});
