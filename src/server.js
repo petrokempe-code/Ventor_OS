@@ -37,12 +37,12 @@ if (config.identityAuthEnabled) {
 const server = createDashboardServer({ pool, sessions, identityAuth });
 
 server.listen(config.port, config.host, () => {
-  process.stdout.write(`VENTURE OS dashboard listening on http://${config.host}:${config.port}\\n`);
+  process.stdout.write(`VENTURE OS dashboard listening on http://${config.host}:${config.port}\n`);
   if (!pool) {
-    process.stdout.write("Database not configured; portfolio counts will be shown as unavailable.\\n");
+    process.stdout.write("Database not configured; portfolio counts will be shown as unavailable.\n");
   }
   if (identityAuth) {
-    process.stdout.write("Identity authentication routes enabled for non-production runtime only.\\n");
+    process.stdout.write("Identity authentication routes enabled for non-production runtime only.\n");
   }
 });
 
