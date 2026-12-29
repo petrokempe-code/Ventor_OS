@@ -51,7 +51,10 @@ export function createPostgresLoginRateLimiter({
       return Object.freeze({ allowed: false, retryAfterSeconds: Math.ceil(windowMs / 1000) });
     }
     const elapsed = currentTime.getTime() - windowStartedAt.getTime();
-    if (elapsed >= windowMs || elapsed < 0 || Number(row.failure_count) < maxAttempts) {
+    if (elapsed < 0) {
+      return Object.freeze({ allowed: false, retryAfterSeconds: Math.ceil(windowMs / 1000) });
+    }
+    if (elapsed >= windowMs || Number(row.failure_count) < maxAttempts) {
       return Object.freeze({ allowed: true, retryAfterSeconds: 0 });
     }
     return Object.freeze({
