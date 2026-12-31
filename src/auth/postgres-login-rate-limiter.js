@@ -78,7 +78,7 @@ export function createPostgresLoginRateLimiter({
       [bucketHash, currentTime, windowMs]
     );
     await pool.query(
-      "DELETE FROM identity_login_rate_limits WHERE updated_at < $1 - interval '24 hours'",
+      "DELETE FROM identity_login_rate_limits WHERE updated_at < ($1::timestamptz - interval '24 hours')",
       [currentTime]
     );
     return true;
